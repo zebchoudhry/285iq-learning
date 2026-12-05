@@ -302,7 +302,7 @@ def test_hub_summary_reports_plays_and_best(user):
     games.finish_session(session)
     summary = {g["slug"]: g for g in games.hub_summary(user)}
     assert summary["balance-it"]["plays"] == 2 and summary["balance-it"]["best_pct"] == 100
-    assert summary["decay-chain"]["plays"] == 0 and len(summary) == 6
+    assert summary["decay-chain"]["plays"] == 0 and len(summary) == len(games.GAMES)
 
 
 # ---------------------------------------------------------------------------
@@ -316,7 +316,7 @@ def client(user):
 
 
 def test_api_full_game(client, user):
-    assert len(client.get("/api/games/").data["games"]) == 6
+    assert len(client.get("/api/games/").data["games"]) == len(games.GAMES)
     started = client.post("/api/games/balance-it/start/")
     assert started.status_code == 200 and len(started.data["rounds"]) == 6
     session = GameSession.objects.get(id=started.data["session_id"])
@@ -354,3 +354,95 @@ def test_pages(user):
     play = c.get("/games/prime-or-not/")
     assert play.status_code == 200 and b"Prime or Not" in play.content
     assert c.get("/games/not-a-game/").status_code == 404
+
+
+# ---------------------------------------------------------------------------
+# Label the Cell
+# ---------------------------------------------------------------------------
+def test_every_diagram_is_valid_svg_with_all_targets_on_the_canvas():
+    import xml.etree.ElementTree as ET
+
+    for key, spec in games.DIAGRAMS.items():
+        root = ET.fromstring(games._diagram_svg(spec))
+        assert root.tag.endswith("svg") and root.get("viewBox") == f"0 0 {games.CANVAS_W} 320"
+        assert not [e for e in root.iter() if e.tag.endswith("script")], key
+        ids = [z[0] for z in spec["zones"]]
+        names = [z[1] for z in spec["zones"]]
+        assert ids == [str(n) for n in range(1, len(ids) + 1)] and len(set(names)) == len(names), key
+        for _id, _name, x, y, side, box_y in spec["zones"]:
+            assert 0 <= x + games.CELL_SHIFT <= games.CANVAS_W and 0 <= y <= 320 and 0 <= box_y <= 320, (key, _name)
+            assert side in ("l", "r")
+        assert spec["extra_label"] not in names  # the odd one out really is not a part of that cell
+
+
+def test_boxes_on_the_same_side_do_not_overlap():
+    for key, spec in games.DIAGRAMS.items():
+        for side in ("l", "r"):
+            ys = sorted(z[5] for z in spec["zones"] if z[4] == side)
+            assert all(b - a >= 34 for a, b in zip(ys, ys[1:])), (key, side, ys)
+
+
+def test_label_the_cell_rounds_hide_the_answers_and_cover_all_three_cells():
+    rounds = rounds_for("label-the-cell", 3)
+    assert len(rounds) == 3 and {r["public"]["title"] for r in rounds} == {"An animal cell", "A plant cell", "A bacterial cell"}
+    for r in rounds:
+        pub, priv = r["public"], r["private"]
+        assert set(pub) == {"title", "svg", "labels", "zones"} and len(pub["labels"]) == len(pub["zones"]) + 1
+        assert set(priv["answer"].values()) <= set(pub["labels"])
+        assert "nucleus" not in pub["svg"].lower() and "mitochondrion" not in pub["svg"].lower()  # names are not printed on the picture
+
+
+@pytest.mark.parametrize("seed", range(5))
+def test_labels_are_shuffled_but_the_answer_key_is_stable(seed):
+    a, b = rounds_for("label-the-cell", seed), rounds_for("label-the-cell", seed + 100)
+    keyed = lambda rs: {r["public"]["title"]: r["private"]["answer"] for r in rs}
+    assert keyed(a) == keyed(b)
+
+
+def test_label_grading_is_all_or_nothing_and_always_shows_the_key():
+    private = {"answer": {"1": "nucleus", "2": "cell membrane"}, "note": "A note."}
+    ok, detail, extra = games._label_grade(private, {"1": "nucleus", "2": "cell membrane"})
+    assert ok and "All 2" in detail and extra == {"answer": private["answer"]}
+    ok, detail, extra = games._label_grade(private, {"1": "nucleus", "2": "cell wall"})
+    assert not ok and "1 of 2" in detail and extra["answer"]["2"] == "cell membrane"
+    for junk in (None, [], "nucleus", {"1": 5}, {}):
+        ok, detail, _ = games._label_grade(private, junk)
+        assert not ok and "0 of 2" in detail
+
+
+@pytest.mark.django_db
+def test_label_the_cell_through_the_api_returns_the_key_with_each_answer():
+    user = get_user_model().objects.create_user(username="bio", password="x-test-pass")
+    client = APIClient()
+    client.force_authenticate(user)
+    started = client.post("/api/games/label-the-cell/start/")
+    assert started.status_code == 200 and len(started.data["rounds"]) == 3
+    sid = started.data["session_id"]
+    session = GameSession.objects.get(pk=sid)
+    for i, r in enumerate(session.rounds):
+        wrong = client.post(f"/api/games/session/{sid}/answer/", {"round": i, "answer": {}}, format="json")
+        assert wrong.data["correct"] is False and wrong.data["extra"]["answer"] == r["private"]["answer"]
+        again = client.post(f"/api/games/session/{sid}/answer/", {"round": i, "answer": r["private"]["answer"]}, format="json")
+        assert again.data["already_answered"] and again.data["extra"]["answer"] == r["private"]["answer"]  # first answer stands
+
+
+@pytest.mark.django_db
+def test_a_perfect_run_earns_xp():
+    user = get_user_model().objects.create_user(username="bio2", password="x-test-pass")
+    client = APIClient()
+    client.force_authenticate(user)
+    sid = client.post("/api/games/label-the-cell/start/").data["session_id"]
+    session = GameSession.objects.get(pk=sid)
+    for i, r in enumerate(session.rounds):
+        assert client.post(f"/api/games/session/{sid}/answer/", {"round": i, "answer": r["private"]["answer"]}, format="json").data["correct"]
+    GameSession.objects.filter(pk=sid).update(started_at=timezone.now() - timedelta(minutes=2))
+    done = client.post(f"/api/games/session/{sid}/finish/")
+    assert done.data["score"] == 3 and done.data["xp_earned"] == 19  # 3 x 3 + 10 for 80% or better
+
+
+def test_the_play_page_has_the_drag_and_drop_screen_with_a_tap_fallback():
+    from pathlib import Path
+    from django.conf import settings
+    html = (Path(settings.BASE_DIR) / "templates" / "game_play.html").read_text(encoding="utf-8")
+    assert "R['label-the-cell']" in html and "pointerdown" in html and "elementFromPoint" in html
+    assert "tap a name, then tap a numbered box" in html

@@ -70,6 +70,25 @@
         .tile .q { font-size: 24px; color: var(--muted); }
         .tile.term { font-weight: 700; }
 
+
+        .diagram { position: relative; width: 100%; aspect-ratio: 760 / 320; user-select: none; -webkit-user-select: none; }
+        .diagram svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+        .slot { position: absolute; width: 17%; min-height: 34px; transform: translateY(-50%); border: 2px dashed var(--border); border-radius: 10px;
+                background: var(--surface2); color: var(--muted); font: inherit; font-size: clamp(10px, 2.3vw, 14px); line-height: 1.15; padding: 4px 5px; cursor: pointer; text-align: center; }
+        .slot.l { left: 0; } .slot.r { right: 0; }
+        .slot.over { border-color: var(--cyan); background: rgba(6,182,212,.2); }
+        .slot.filled { border-style: solid; border-color: var(--cyan); color: var(--text); }
+        .slot.right { border-color: var(--success); background: rgba(16,185,129,.16); color: var(--text); }
+        .slot.wrong { border-color: var(--danger); background: rgba(239,68,68,.14); color: var(--text); }
+        .slot .fix { display: block; color: #6ee7b7; font-size: .9em; margin-top: 2px; }
+        .tray { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 14px; min-height: 44px; }
+        .chip { touch-action: none; cursor: grab; border: 2px solid var(--border); background: var(--surface2); color: var(--text); border-radius: 999px; padding: 8px 14px; font: inherit; font-size: 15px; }
+        .chip.sel { border-color: var(--cyan); background: rgba(6,182,212,.22); }
+        .chip.ghost { position: fixed; z-index: 60; pointer-events: none; opacity: .92; box-shadow: 0 8px 24px rgba(0,0,0,.5); }
+        .chip:focus-visible, .slot:focus-visible { outline: 3px solid var(--cyan); outline-offset: 2px; }
+        .tray.done .chip { cursor: default; }
+        @media (max-width: 520px) { .slot { width: 22%; font-size: 9.5px; padding: 3px 2px; overflow-wrap: anywhere; } }
+
         .end-card { text-align: center; background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 26px 18px; }
         .end-card h2 { font-family: 'Orbitron', sans-serif; margin-bottom: 8px; }
         .stats { display: flex; gap: 24px; justify-content: center; margin: 16px 0; flex-wrap: wrap; }
@@ -319,6 +338,73 @@
                     const a = first.b; first = null;
                     setTimeout(() => { hide(a); hide(b); lock = false; }, 900);
                 }
+            };
+        },
+    };
+
+    R['label-the-cell'] = {
+        render(round, i) {
+            const zones = round.zones, placed = {}; let selected = null, locked = false;
+            $('stage').innerHTML = '<p class="prompt"><strong>' + esc(round.title) + '</strong><br>Drag each name onto the part it labels. ' +
+                'You can also tap a name, then tap a numbered box. One name does not belong.</p>' +
+                '<div class="diagram" id="dg">' + round.svg + zones.map(z => '<button type="button" class="slot ' + z.side + '" data-z="' + z.id +
+                    '" style="top:' + (z.y / 3.2) + '%" aria-label="Box ' + z.id + ', empty">' + z.id + '</button>').join('') + '</div>' +
+                '<div class="tray" id="tray"></div><div class="row"><button class="btn" id="check" type="button" disabled>Check</button></div>';
+            const tray = $('tray'), slots = [...$('stage').querySelectorAll('.slot')];
+            const used = () => new Set(Object.values(placed));
+            function draw() {
+                slots.forEach(b => {
+                    const l = placed[b.dataset.z];
+                    b.textContent = l || b.dataset.z; b.classList.toggle('filled', !!l);
+                    b.setAttribute('aria-label', 'Box ' + b.dataset.z + (l ? ', ' + l + '. Tap to remove.' : ', empty'));
+                });
+                const u = used();
+                tray.innerHTML = round.labels.filter(l => !u.has(l)).map(l =>
+                    '<button type="button" class="chip' + (l === selected ? ' sel' : '') + '" data-label="' + esc(l) + '" aria-pressed="' + (l === selected) + '">' + esc(l) + '</button>').join('');
+                $('check').disabled = locked || Object.keys(placed).length < zones.length;
+            }
+            function put(label, z) { for (const k in placed) if (placed[k] === label) delete placed[k]; placed[z] = label; selected = null; draw(); }
+            slots.forEach(b => b.onclick = () => {
+                if (locked) return;
+                if (selected) put(selected, b.dataset.z);
+                else if (placed[b.dataset.z]) { delete placed[b.dataset.z]; draw(); }
+            });
+            const clearOver = () => slots.forEach(b => b.classList.remove('over'));
+            tray.addEventListener('click', (e) => {   // a keyboard press (detail 0) selects; a mouse click is handled by pointer events below
+                const c = e.target.closest('.chip'); if (c && !locked && e.detail === 0) { selected = selected === c.dataset.label ? null : c.dataset.label; draw(); }
+            });
+            tray.addEventListener('pointerdown', (e) => {
+                const c = e.target.closest('.chip'); if (!c || locked) return; e.preventDefault();
+                const label = c.dataset.label, sx = e.clientX, sy = e.clientY; let ghost = null, moved = false;
+                const slotAt = (x, y) => { const el = document.elementFromPoint(x, y); return el && el.closest ? el.closest('.slot') : null; };
+                const move = (ev) => {
+                    if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return;
+                    moved = true;
+                    if (!ghost) { ghost = c.cloneNode(true); ghost.classList.add('ghost'); document.body.appendChild(ghost); }
+                    ghost.style.left = (ev.clientX - ghost.offsetWidth / 2) + 'px'; ghost.style.top = (ev.clientY - ghost.offsetHeight / 2) + 'px';
+                    clearOver(); const s = slotAt(ev.clientX, ev.clientY); if (s) s.classList.add('over');
+                };
+                const up = (ev) => {
+                    window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
+                    if (ghost) ghost.remove(); clearOver();
+                    if (!moved) { selected = selected === label ? null : label; draw(); return; }
+                    const s = ev.type === 'pointerup' ? slotAt(ev.clientX, ev.clientY) : null; if (s) put(label, s.dataset.z);
+                };
+                window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
+            });
+            draw();
+            $('check').onclick = async () => {
+                $('check').disabled = true; locked = true;
+                const res = await answer(i, Object.assign({}, placed));
+                if (!res) { locked = false; draw(); return; }
+                const truth = (res.extra && res.extra.answer) || {};
+                slots.forEach(b => {
+                    const ok = placed[b.dataset.z] === truth[b.dataset.z]; b.disabled = true;
+                    b.classList.add(ok ? 'right' : 'wrong');
+                    if (!ok) b.innerHTML = esc(placed[b.dataset.z]) + '<span class="fix">→ ' + esc(truth[b.dataset.z]) + '</span>';
+                });
+                tray.classList.add('done'); tray.querySelectorAll('.chip').forEach(c => c.disabled = true);
+                feedback(res); offerNext();
             };
         },
     };
