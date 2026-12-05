@@ -74,7 +74,7 @@ FAQS = [
 ]
 
 PRIVATE_PREFIXES = (
-    "/api/", "/admin/", "/parent/", "/billing/", "/settings/", "/onboarding/", "/quiz/", "/practice/",
+    "/api/", "/learn/", "/admin/", "/parent/", "/billing/", "/settings/", "/onboarding/", "/quiz/", "/practice/",
     "/lessons/", "/flashcards/", "/mistakes/", "/revision/", "/subject/", "/subjects/", "/exam-readiness/",
     "/mock-tests/", "/boss/", "/games/", "/static/admin/",
 )

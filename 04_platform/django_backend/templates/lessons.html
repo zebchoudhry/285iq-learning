@@ -864,6 +864,7 @@
                     <div class="lesson-meta-row">
                         <span class="lesson-meta-pill pill-type" id="lessonTypePill">Theory</span>
                         <span class="lesson-meta-pill pill-duration" id="lessonDurationPill">30 min</span>
+                        <a class="lesson-meta-pill" id="microLink" href="#" hidden style="background:#fbbf24;color:#1c1400;text-decoration:none;font-weight:700">⚡ Quick lesson, 2 min</a>
                     </div>
                 </div>
 
@@ -1183,6 +1184,8 @@
                 document.getElementById('lessonTypePill').textContent =
                     (data.lesson_type || 'theory').replace('_', ' ').replace(/^\w/, c => c.toUpperCase());
                 document.getElementById('lessonDurationPill').textContent = `${data.estimated_duration || 30} min`;
+                const microLink = document.getElementById('microLink');
+                microLink.hidden = !data.micro_url; if (data.micro_url) microLink.href = data.micro_url;
 
                 // 1. Infographic
                 const infEl = document.getElementById('infographicContent');

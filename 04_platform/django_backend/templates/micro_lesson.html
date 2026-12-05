@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Quick lesson - 285IQ</title>
+    <style>
+        :root { --bg:#020817; --surface:#0f172a; --surface2:#1e293b; --border:#334155; --text:#f1f5f9; --muted:#a8b3c7;
+                --cyan:#22d3ee; --green:#34d399; --red:#f87171; --gold:#fbbf24; }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; line-height: 1.55; min-height: 100vh; padding: 16px; }
+        .wrap { max-width: 720px; margin: 0 auto; }
+        a { color: var(--cyan); }
+        .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 8px; font-size: 14px; }
+        h1 { font-size: clamp(22px, 5vw, 30px); line-height: 1.2; margin: 6px 0 12px; }
+        .dots { display: flex; gap: 6px; margin-bottom: 16px; }
+        .dots i { flex: 1; height: 6px; border-radius: 99px; background: var(--surface2); }
+        .dots i.done { background: var(--cyan); } .dots i.now { background: var(--gold); }
+        .card { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 22px; }
+        .card h2 { font-size: 22px; margin-bottom: 10px; }
+        .card p { color: var(--muted); margin-bottom: 10px; font-size: 17px; }
+        .card p strong { color: var(--text); }
+        .nav { display: flex; justify-content: space-between; gap: 10px; margin-top: 16px; }
+        .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 10px 22px; border-radius: 12px; border: 2px solid transparent; background: var(--cyan); color: #02121a; font: inherit; font-weight: 700; cursor: pointer; text-decoration: none; }
+        .btn.ghost { background: transparent; border-color: var(--border); color: var(--text); }
+        .btn:disabled { opacity: .4; cursor: default; }
+        .btn:focus-visible, .dot:focus-visible, .opt:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+        .dgm { position: relative; width: 100%; max-width: 560px; aspect-ratio: 480 / 320; margin: 8px auto 12px; }
+        .dgm svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+        .dot { position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; border: 2px solid #fff; background: #0891b2; color: #fff; font: inherit; font-weight: 800; font-size: 14px; cursor: pointer; box-shadow: 0 0 0 0 rgba(34,211,238,.7); animation: pulse 2s infinite; }
+        .dot.seen { background: #059669; animation: none; }
+        .dot.on { background: var(--gold); color: #1c1400; transform: scale(1.18); animation: none; }
+        @keyframes pulse { 70% { box-shadow: 0 0 0 10px rgba(34,211,238,0); } 100% { box-shadow: 0 0 0 0 rgba(34,211,238,0); } }
+        .caption { min-height: 84px; background: var(--surface2); border-radius: 12px; padding: 12px 14px; }
+        .caption b { display: block; font-size: 18px; text-transform: capitalize; margin-bottom: 2px; }
+        .caption span { color: var(--muted); }
+        .count { color: var(--muted); font-size: 14px; margin-top: 8px; }
+        table { width: 100%; border-collapse: collapse; font-size: 15px; margin: 6px 0 10px; }
+        th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--border); }
+        th { color: var(--cyan); font-size: 13px; } td:first-child { font-weight: 700; }
+        td.no { color: var(--muted); } td.yes { color: var(--green); }
+        .tip { background: rgba(251,191,36,.1); border: 1px solid rgba(251,191,36,.35); border-radius: 12px; padding: 10px 14px; }
+        .opt { display: block; width: 100%; text-align: left; min-height: 48px; padding: 12px 14px; margin: 8px 0; background: var(--surface2); color: var(--text); border: 2px solid var(--border); border-radius: 12px; font: inherit; cursor: pointer; }
+        .opt:hover:not(:disabled) { border-color: var(--cyan); }
+        .opt.good { border-color: var(--green); background: rgba(52,211,153,.15); } .opt.bad { border-color: var(--red); background: rgba(248,113,113,.13); }
+        .why { background: var(--surface2); border-radius: 12px; padding: 12px 14px; margin-top: 8px; }
+        .big { font-size: 44px; font-weight: 800; color: var(--gold); }
+        .links { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+        [hidden] { display: none !important; }
+        @media (prefers-reduced-motion: reduce) { .dot { animation: none; } }
+        @media (max-width: 480px) { .card { padding: 16px; } th, td { padding: 7px 4px; font-size: 13px; } }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <div class="top"><a id="back" href="/lessons/">&larr; Full lesson</a><span id="mins">About 2 min</span></div>
+    <h1 id="title">Loading...</h1>
+    <div class="dots" id="dots" aria-hidden="true"></div>
+    <div class="card" id="card" aria-live="polite"></div>
+    <div class="nav"><button class="btn ghost" id="prev" type="button">Back</button><button class="btn" id="next" type="button">Next</button></div>
+</div>
+<script>
+(function () {
+    var LESSON = {{ lesson_id }};
+    var D = null, i = 0, score = 0, asked = 0, quiz = null;
+    var $ = function (id) { return document.getElementById(id); };
+    function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
+    function cookie(n) { var m = document.cookie.match('(^|;)\\s*' + n + '=([^;]+)'); return m ? decodeURIComponent(m[2]) : ''; }
+    function api(url, body) {
+        var opt = { credentials: 'include' };
+        if (body) { opt.method = 'POST'; opt.headers = { 'Content-Type': 'application/json', 'X-CSRFToken': cookie('csrftoken') }; opt.body = JSON.stringify(body); }
+        return fetch(url, opt).then(function (r) { if (r.status === 401 || r.status === 403) { location.href = '/login/'; throw 0; } return r.json().then(function (j) { return { ok: r.ok, data: j }; }); });
+    }
+
+    function dots() {
+        $('dots').innerHTML = D.steps.concat([{}]).map(function (_, k) { return '<i class="' + (k < i ? 'done' : (k === i ? 'now' : '')) + '"></i>'; }).join('');
+    }
+    function show() {
+        dots();
+        var last = i >= D.steps.length;
+        $('prev').hidden = i === 0 || last;
+        $('next').hidden = last;
+        $('next').textContent = i === D.steps.length - 1 ? 'Finish' : 'Next';
+        $('next').disabled = false;
+        window.scrollTo({ top: 0 });
+        if (last) return finish();
+        var s = D.steps[i];
+        ({ text: text, explore: explore, compare: compare, check: check })[s.type](s);
+    }
+
+    function text(s) {
+        $('card').innerHTML = '<h2>' + esc(s.title) + '</h2>' + s.body.map(function (p) { return '<p>' + esc(p) + '</p>'; }).join('');
+    }
+
+    function explore(s) {
+        var seen = {}, n = s.dots.length;
+        $('card').innerHTML = '<h2>' + esc(s.title) + '</h2><p>' + esc(s.intro) + '</p>' +
+            '<div class="dgm" role="group" aria-label="' + esc(s.alt) + ', tap a numbered dot">' + s.svg +
+            s.dots.map(function (d) { return '<button type="button" class="dot" data-n="' + d.n + '" aria-label="Part ' + d.n + '" style="left:' + (d.x / 4.8) + '%;top:' + (d.y / 3.2) + '%">' + d.n + '</button>'; }).join('') + '</div>' +
+            '<div class="caption" id="cap" role="status"><span>Tap a dot to find out what that part does.</span></div><div class="count" id="cnt">0 of ' + n + ' explored</div>';
+        [].forEach.call(document.querySelectorAll('.dot'), function (b) {
+            b.onclick = function () {
+                var d = s.dots[+b.dataset.n - 1]; seen[d.n] = true;
+                [].forEach.call(document.querySelectorAll('.dot'), function (x) { x.classList.remove('on'); if (seen[+x.dataset.n]) x.classList.add('seen'); });
+                b.classList.remove('seen'); b.classList.add('on');
+                $('cap').innerHTML = '<b>' + esc(d.name) + '</b><span>' + esc(d.job) + '</span>';
+                var c = Object.keys(seen).length; $('cnt').textContent = c + ' of ' + n + ' explored' + (c === n ? '. Well done.' : '');
+            };
+        });
+    }
+
+    function compare(s) {
+        var cell = function (v, k) { return '<td class="' + (k ? (/^No/.test(v) ? 'no' : (/^Yes/.test(v) ? 'yes' : '')) : '') + '">' + esc(v) + '</td>'; };
+        $('card').innerHTML = '<h2>' + esc(s.title) + '</h2><table><thead><tr>' + s.head.map(function (h) { return '<th>' + esc(h) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+            s.rows.map(function (r) { return '<tr>' + r.map(function (v, k) { return cell(v, k); }).join('') + '</tr>'; }).join('') + '</tbody></table>' +
+            (s.tip ? '<p class="tip">' + esc(s.tip) + '</p>' : '');
+    }
+
+    function check(s) {
+        $('card').innerHTML = '<h2>' + esc(s.title) + '</h2><div id="q"><p>Loading questions...</p></div>';
+        $('next').disabled = true;
+        api('/api/lesson/' + LESSON + '/questions/').then(function (r) {
+            var qs = (r.data.questions || []).filter(function (q) { return q.question_type === 'multiple_choice' && q.options && q.options.length > 1; }).slice(0, s.count);
+            if (!qs.length) { $('q').innerHTML = '<p>There are no questions for this lesson yet.</p>'; $('next').disabled = false; return; }
+            quiz = { qs: qs, k: 0 }; ask();
+        }).catch(function () { $('q').innerHTML = '<p>Could not load the questions. Try again later.</p>'; $('next').disabled = false; });
+    }
+    function ask() {
+        var q = quiz.qs[quiz.k], t0 = Date.now();
+        $('q').innerHTML = '<p class="count">Question ' + (quiz.k + 1) + ' of ' + quiz.qs.length + '</p><p><strong>' + esc(q.question_text) + '</strong></p>' +
+            q.options.map(function (o) { return '<button type="button" class="opt" data-id="' + o.id + '">' + esc(o.option_text) + '</button>'; }).join('') + '<div id="why" hidden></div>';
+        [].forEach.call(document.querySelectorAll('.opt'), function (b) {
+            b.onclick = function () {
+                [].forEach.call(document.querySelectorAll('.opt'), function (x) { x.disabled = true; });
+                api('/api/attempts/', { question_id: q.id, selected_option_id: +b.dataset.id, time_spent_ms: Date.now() - t0 }).then(function (r) {
+                    asked++; var ok = !!r.data.is_correct; if (ok) score++;
+                    b.classList.add(ok ? 'good' : 'bad');
+                    var why = $('why'); why.hidden = false;
+                    why.innerHTML = '<strong>' + (ok ? 'Correct. ' : 'Not quite. ') + '</strong>' + esc((!ok && r.data.correct_answer ? 'The answer is ' + r.data.correct_answer + '. ' : '') + (r.data.explanation || '')) +
+                        '<div style="margin-top:10px"><button type="button" class="btn" id="qn">' + (quiz.k + 1 < quiz.qs.length ? 'Next question' : 'Finish') + '</button></div>';
+                    $('qn').focus();
+                    $('qn').onclick = function () { quiz.k++; if (quiz.k < quiz.qs.length) ask(); else { i++; show(); } };
+                }).catch(function () {});
+            };
+        });
+    }
+
+    function finish() {
+        $('dots').innerHTML = D.steps.concat([{}]).map(function () { return '<i class="done"></i>'; }).join('');
+        var g = D.after && D.after.game;
+        $('card').innerHTML = '<h2>Quick lesson done</h2>' + (asked ? '<div class="big">' + score + ' / ' + asked + '</div><p>' + (score === asked ? 'Every one right.' : 'Any you missed will come back in your mistake bank.') + '</p>' : '<p>Nice work.</p>') +
+            '<p>Now lock it in:</p><div class="links">' + (g ? '<a class="btn" href="/games/' + esc(D.after.game) + '/">Play ' + esc(D.after.game_title) + '</a>' : '') +
+            '<a class="btn ghost" href="' + esc(D.back_url) + '">Back to the full lesson</a></div>';
+    }
+
+    $('next').onclick = function () { if (i < D.steps.length) { i++; show(); } };
+    $('prev').onclick = function () { if (i > 0) { i--; show(); } };
+    document.addEventListener('keydown', function (e) {
+        if (!D || /INPUT|TEXTAREA/.test((e.target || {}).tagName || '')) return;
+        if (e.key === 'ArrowRight' && !$('next').hidden && !$('next').disabled) $('next').click();
+        if (e.key === 'ArrowLeft' && !$('prev').hidden) $('prev').click();
+    });
+    api('/api/lesson/' + LESSON + '/micro/').then(function (r) {
+        if (!r.ok) { $('title').textContent = 'No quick lesson here yet'; $('card').innerHTML = '<p>This lesson does not have a quick version yet.</p>'; return; }
+        D = r.data; document.title = D.title + ' - 285IQ'; $('title').textContent = D.title; $('back').href = D.back_url; show();
+    });
+})();
+</script>
+</body>
+</html>
