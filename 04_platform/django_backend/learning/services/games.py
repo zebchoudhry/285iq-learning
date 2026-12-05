@@ -300,6 +300,42 @@ def _memory_grade(private, answer):
 
 
 # ===========================================================================
+# Periodic Table Match  (chemistry: symbols, names and groups)
+# ===========================================================================
+# GCSE-level elements. Symbols that do not match the English name (Na, K, Fe, Cu, Ag, Au, Pb, Sn, Hg)
+# are the ones students most often lose marks on, so they are all here.
+ELEMENTS = {
+    "H": "Hydrogen", "He": "Helium", "Li": "Lithium", "Be": "Beryllium", "B": "Boron", "C": "Carbon",
+    "N": "Nitrogen", "O": "Oxygen", "F": "Fluorine", "Ne": "Neon", "Na": "Sodium", "Mg": "Magnesium",
+    "Al": "Aluminium", "Si": "Silicon", "P": "Phosphorus", "S": "Sulfur", "Cl": "Chlorine", "Ar": "Argon",
+    "K": "Potassium", "Ca": "Calcium", "Fe": "Iron", "Cu": "Copper", "Zn": "Zinc", "Ag": "Silver",
+    "Au": "Gold", "Pb": "Lead", "Sn": "Tin", "Br": "Bromine", "I": "Iodine", "Hg": "Mercury",
+}
+# Main-group elements by group number (Group 0 = the noble gases, as AQA labels it).
+GROUPS = {
+    1: ["Li", "Na", "K"], 2: ["Be", "Mg", "Ca"], 3: ["B", "Al"], 4: ["C", "Si"], 5: ["N", "P"],
+    6: ["O", "S"], 7: ["F", "Cl", "Br", "I"], 0: ["He", "Ne", "Ar"],
+}
+
+
+def _periodic_rounds(rng):
+    """Six pairs per game: either symbol to name, or element to group (one pair per group, so a
+    group tile never has two right answers)."""
+    if rng.random() < 0.5:
+        prompt = "Flip two tiles. Match each element symbol to its name."
+        pairs = [(sym, ELEMENTS[sym]) for sym in rng.sample(sorted(ELEMENTS), PAIRS)]
+    else:
+        prompt = "Flip two tiles. Match each element to its group in the periodic table."
+        pairs = [(ELEMENTS[rng.choice(GROUPS[g])], "Group " + str(g)) for g in rng.sample(sorted(GROUPS), PAIRS)]
+    tiles = []
+    for slot, (left, right) in enumerate(pairs):
+        tiles += [{"pair": slot, "text": left, "side": "term"}, {"pair": slot, "text": right, "side": "definition"}]
+    rng.shuffle(tiles)
+    shared = {"prompt": prompt, "tiles": [{"id": i, **t} for i, t in enumerate(tiles)]}
+    return [{"public": {"slot": s, **(shared if s == 0 else {})}, "private": {}} for s in range(PAIRS)]
+
+
+# ===========================================================================
 # Registry
 # ===========================================================================
 GAMES: List[Game] = [
@@ -315,6 +351,8 @@ GAMES: List[Game] = [
          "Maths · Algebra and fractions", "🕵️", _spot_rounds, _spot_grade),
     Game("memory-match", "Memory Match", "Match each key term to its definition in as few moves as you can.",
          "Flashcards", "🃏", _memory_rounds, _memory_grade, min_seconds=15),
+    Game("periodic-match", "Periodic Table Match", "Match element symbols to names, and elements to their groups.",
+         "Chemistry · Periodic table", "⚛️", _periodic_rounds, _memory_grade, min_seconds=15),
 ]
 BY_SLUG = {g.slug: g for g in GAMES}
 

@@ -302,7 +302,7 @@ def test_hub_summary_reports_plays_and_best(user):
     games.finish_session(session)
     summary = {g["slug"]: g for g in games.hub_summary(user)}
     assert summary["balance-it"]["plays"] == 2 and summary["balance-it"]["best_pct"] == 100
-    assert summary["decay-chain"]["plays"] == 0 and len(summary) == 6
+    assert summary["decay-chain"]["plays"] == 0 and len(summary) == len(games.GAMES)
 
 
 # ---------------------------------------------------------------------------
@@ -316,7 +316,7 @@ def client(user):
 
 
 def test_api_full_game(client, user):
-    assert len(client.get("/api/games/").data["games"]) == 6
+    assert len(client.get("/api/games/").data["games"]) == len(games.GAMES)
     started = client.post("/api/games/balance-it/start/")
     assert started.status_code == 200 and len(started.data["rounds"]) == 6
     session = GameSession.objects.get(id=started.data["session_id"])
@@ -354,3 +354,76 @@ def test_pages(user):
     play = c.get("/games/prime-or-not/")
     assert play.status_code == 200 and b"Prime or Not" in play.content
     assert c.get("/games/not-a-game/").status_code == 404
+
+
+# ---------------------------------------------------------------------------
+# Periodic Table Match
+# ---------------------------------------------------------------------------
+# Facts written out independently of the game's own tables, so a typo in either is caught.
+KNOWN_SYMBOLS = {
+    "Na": "Sodium", "K": "Potassium", "Fe": "Iron", "Cu": "Copper", "Ag": "Silver", "Au": "Gold",
+    "Pb": "Lead", "Sn": "Tin", "Hg": "Mercury", "Al": "Aluminium", "S": "Sulfur", "Cl": "Chlorine",
+    "Mg": "Magnesium", "Ca": "Calcium", "Zn": "Zinc", "He": "Helium", "Ne": "Neon", "Ar": "Argon",
+}
+KNOWN_GROUPS = {
+    "Lithium": 1, "Sodium": 1, "Potassium": 1, "Beryllium": 2, "Boron": 3, "Magnesium": 2, "Calcium": 2, "Aluminium": 3, "Carbon": 4,
+    "Silicon": 4, "Nitrogen": 5, "Phosphorus": 5, "Oxygen": 6, "Sulfur": 6, "Fluorine": 7, "Chlorine": 7,
+    "Bromine": 7, "Iodine": 7, "Helium": 0, "Neon": 0, "Argon": 0,
+}
+
+
+def test_the_periodic_tables_are_chemically_correct():
+    for sym, name in KNOWN_SYMBOLS.items():
+        assert games.ELEMENTS[sym] == name
+    for group, symbols in games.GROUPS.items():
+        for sym in symbols:
+            assert KNOWN_GROUPS[games.ELEMENTS[sym]] == group, sym
+    assert len(set(games.ELEMENTS.values())) == len(games.ELEMENTS)  # no two symbols share a name
+
+
+@pytest.mark.parametrize("seed", range(40))
+def test_periodic_rounds_are_well_formed_and_every_pair_is_true(seed):
+    rounds = rounds_for("periodic-match", seed)
+    tiles = rounds[0]["public"]["tiles"]
+    assert len(rounds) == 6 and len(tiles) == 12 and rounds[0]["public"]["prompt"]
+    assert len({t["text"] for t in tiles}) == 12  # no two tiles read the same, so no tile has two answers
+    by_name = {v: k for k, v in games.ELEMENTS.items()}
+    for slot in range(6):
+        left, right = sorted((t for t in tiles if t["pair"] == slot), key=lambda t: t["side"] != "term")
+        assert left["side"] == "term" and right["side"] == "definition"
+        if left["text"] in games.ELEMENTS:  # symbol -> name
+            assert games.ELEMENTS[left["text"]] == right["text"]
+        else:  # element -> group
+            assert KNOWN_GROUPS[left["text"]] == int(right["text"].split()[1])
+    assert all(r["private"] == {} for r in rounds)  # nothing to leak: the answers are the tile pairs
+
+
+def test_both_modes_turn_up():
+    prompts = {rounds_for("periodic-match", seed)[0]["public"]["prompt"] for seed in range(20)}
+    assert len(prompts) == 2
+
+
+@pytest.mark.django_db
+def test_periodic_match_can_be_played_through_the_api(settings):
+    user = get_user_model().objects.create_user(username="chem", password="x-test-pass")
+    client = APIClient()
+    client.force_authenticate(user)
+    started = client.post("/api/games/periodic-match/start/")
+    assert started.status_code == 200 and len(started.data["rounds"]) == 6
+    sid = started.data["session_id"]
+    for i in range(6):
+        assert client.post(f"/api/games/session/{sid}/answer/", {"round": i, "answer": True}, format="json").data["correct"]
+    GameSession.objects.filter(pk=sid).update(started_at=timezone.now() - timedelta(minutes=2))
+    done = client.post(f"/api/games/session/{sid}/finish/")
+    assert done.status_code == 200 and done.data["score"] == 6 and done.data["xp_earned"] == 28
+
+
+def test_the_play_page_reuses_the_match_screen():
+    html = (settings_dir() / "templates" / "game_play.html").read_text(encoding="utf-8")
+    assert "R['periodic-match'] = R['memory-match']" in html
+
+
+def settings_dir():
+    from pathlib import Path
+    from django.conf import settings
+    return Path(settings.BASE_DIR)
