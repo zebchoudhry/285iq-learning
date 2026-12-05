@@ -15,6 +15,9 @@
         h1 { font-family: 'Orbitron', sans-serif; font-size: 26px; margin-bottom: 6px; }
         .sub { color: var(--muted); line-height: 1.5; margin-bottom: 14px; }
         .xp-today { display: inline-block; background: var(--surface2); border: 1px solid var(--border); border-radius: 999px; padding: 6px 14px; font-size: 13px; margin-bottom: 18px; }
+        .group { margin-top: 26px; } .group:first-of-type { margin-top: 8px; }
+        .group h2 { font-family: 'Orbitron', sans-serif; font-size: 18px; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: baseline; }
+        .group h2 small { color: var(--muted); font-family: inherit; font-size: 13px; font-weight: 400; }
         .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
         .card { display: flex; flex-direction: column; gap: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 18px; transition: border-color .15s, transform .15s; }
         .card:hover, .card:focus-visible { border-color: var(--cyan); outline: none; transform: translateY(-2px); }
@@ -43,14 +46,22 @@
     fetch('/api/games/', { credentials: 'include' }).then(r => r.ok ? r.json() : Promise.reject()).then(data => {
         const x = $('xp-today'); x.hidden = false;
         x.textContent = 'Game XP today: ' + data.xp_today + ' / ' + data.daily_cap;
-        $('grid').innerHTML = data.games.map(g =>
+        const card = g =>
             '<a class="card" href="/games/' + esc(g.slug) + '/">' +
             '<div class="icon" aria-hidden="true">' + esc(g.icon) + '</div>' +
             '<div class="title">' + esc(g.title) + '</div><div class="area">' + esc(g.area) + '</div>' +
             '<div class="blurb">' + esc(g.blurb) + '</div>' +
             '<div class="meta"><span>' + (g.time_limit_s ? g.time_limit_s + 's timer · ' : '') + esc(g.plays) + ' play' + (g.plays === 1 ? '' : 's') + '</span>' +
             '<span class="best">' + (g.plays ? 'Best ' + esc(g.best_pct) + '%' : 'New') + '</span></div>' +
-            '<div class="play">Play</div></a>').join('');
+            '<div class="play">Play</div></a>';
+        // One heading per subject, in a fixed order; any subject not listed goes after them.
+        const ORDER = ['Maths', 'Biology', 'Chemistry', 'Physics', 'All subjects'];
+        const bySubject = {};
+        data.games.forEach(g => { (bySubject[g.subject] = bySubject[g.subject] || []).push(g); });
+        const subjects = ORDER.filter(n => bySubject[n]).concat(Object.keys(bySubject).filter(n => ORDER.indexOf(n) < 0));
+        $('grid').outerHTML = '<div id="grid" aria-live="polite">' + subjects.map(n =>
+            '<section class="group" aria-labelledby="h-' + esc(n.replace(/\s+/g, '-')) + '"><h2 id="h-' + esc(n.replace(/\s+/g, '-')) + '">' + esc(n) +
+            ' <small>' + bySubject[n].length + ' game' + (bySubject[n].length === 1 ? '' : 's') + '</small></h2><div class="grid">' + bySubject[n].map(card).join('') + '</div></section>').join('') + '</div>';
     }).catch(() => { $('grid').innerHTML = '<div class="error">Could not load the games. Try again later.</div>'; });
     function $(id) { return document.getElementById(id); }
 })();

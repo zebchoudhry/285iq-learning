@@ -573,6 +573,12 @@ def _award_game_achievements(session: GameSession):
                           "Get every round right in a learning game.", "💯")
 
 
+def subject_of(game: Game) -> str:
+    """The heading a game sits under on the hub: the subject before the dot in its area. A game that
+    is not tied to one subject (Memory Match uses flashcards from any of them) goes under All subjects."""
+    return game.area.split(" · ")[0] if " · " in game.area else "All subjects"
+
+
 def hub_summary(student) -> list:
     """Every game with the student's plays and best score."""
     stats: Dict[str, dict] = {}
@@ -584,7 +590,7 @@ def hub_summary(student) -> list:
         if total:
             s["best_pct"] = max(s["best_pct"], round(100 * score / total))
     return [
-        {"slug": g.slug, "title": g.title, "blurb": g.blurb, "area": g.area, "icon": g.icon,
+        {"slug": g.slug, "title": g.title, "blurb": g.blurb, "area": g.area, "icon": g.icon, "subject": subject_of(g),
          "time_limit_s": g.time_limit_s, **stats.get(g.slug, {"plays": 0, "best_pct": 0})}
         for g in GAMES
     ]

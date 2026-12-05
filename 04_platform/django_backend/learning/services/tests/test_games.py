@@ -519,3 +519,28 @@ def settings_dir():
     from pathlib import Path
     from django.conf import settings
     return Path(settings.BASE_DIR)
+
+
+# ---------------------------------------------------------------------------
+# Hub grouped by subject
+# ---------------------------------------------------------------------------
+def test_every_game_sits_under_a_known_subject_heading():
+    allowed = {"Maths", "Biology", "Chemistry", "Physics", "All subjects"}
+    assert {games.subject_of(g) for g in games.GAMES} <= allowed
+    assert games.subject_of(games.BY_SLUG["memory-match"]) == "All subjects"
+    assert games.subject_of(games.BY_SLUG["prime-or-not"]) == "Maths"
+    assert games.subject_of(games.BY_SLUG["balance-it"]) == "Chemistry"
+    assert games.subject_of(games.BY_SLUG["decay-chain"]) == "Physics"
+
+
+@pytest.mark.django_db
+def test_hub_api_carries_the_subject_and_the_page_groups_by_it():
+    from pathlib import Path
+    from django.conf import settings
+    user = get_user_model().objects.create_user(username="hub", password="x-test-pass")
+    client = APIClient()
+    client.force_authenticate(user)
+    listed = client.get("/api/games/").data["games"]
+    assert all(g["subject"] for g in listed)
+    html = (Path(settings.BASE_DIR) / "templates" / "games_hub.html").read_text(encoding="utf-8")
+    assert "bySubject" in html and "'All subjects'" in html and '<section class="group"' in html
