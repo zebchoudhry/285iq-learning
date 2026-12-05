@@ -37,6 +37,7 @@ from .serializers import (
     SkillVideoSerializer,
 )
 from .services.gym_controller import decide_gym_mode
+from . import micro_lessons
 from .services.gamification import reward_payload
 from .services.subscription_limits import check_free_tier_limits
 from .services.learning_mission import build_learning_mission
@@ -1206,6 +1207,7 @@ def get_lesson_content(request, lesson_id):
             'subject_name': lesson.topic.subject.display_name,
             'video_url': video_url,
             'infographic_url': infographic_url,
+            'micro_url': micro_lessons.url_for(lesson),
         }
         return Response(data)
     except Lesson.DoesNotExist:

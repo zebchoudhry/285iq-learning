@@ -23,7 +23,7 @@ def health_check(request):
         {'status': 'ok' if db_ok else 'degraded', 'database': db_ok, 'detail': db_error},
         status=status_code,
     )
-from learning import seo_views
+from learning import micro_views, seo_views
 from learning.boss_views import boss_page
 from learning.session_views import today_page
 from learning.game_views import game_play_page, games_hub_page
@@ -54,6 +54,7 @@ urlpatterns = [
     path('settings/', user_views.settings_page, name='settings_page'),
     path('onboarding/exam-dates/', user_views.onboarding_exam_dates_page, name='onboarding_exam_dates_page'),
     path('lessons/', lessons_page, name='lessons_page'),
+    path('learn/<int:lesson_id>/', micro_views.micro_lesson_page, name='micro_lesson_page'),
     path('quiz/', quiz_page, name='quiz_page'),
     path('boss/<int:topic_id>/', boss_page, name='boss_page'),
     path('games/', games_hub_page, name='games_hub_page'),
