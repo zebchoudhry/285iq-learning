@@ -300,6 +300,125 @@ def _memory_grade(private, answer):
 
 
 # ===========================================================================
+# Label the Cell  (biology: drag each name onto the right part of a cell)
+# ===========================================================================
+# Diagrams are fixed, drawn here as plain SVG (no user input ever reaches them). Each zone has a
+# target point on the cell and a numbered box on the left or right edge; a line joins the two. The
+# cell is drawn in a 480 x 320 space and shifted into the middle of a 760 x 320 canvas.
+CANVAS_W, CELL_SHIFT, LEFT_EDGE, RIGHT_EDGE = 760, 140, 130, 630
+
+DIAGRAMS = {
+    "animal": {
+        "title": "An animal cell",
+        "shapes": (
+            '<ellipse cx="240" cy="160" rx="150" ry="110" fill="#fde68a" fill-opacity=".16" stroke="#7dd3fc" stroke-width="5"/>'
+            '<circle cx="210" cy="150" r="42" fill="#c4b5fd" stroke="#8b5cf6" stroke-width="3"/>'
+            '<circle cx="210" cy="150" r="12" fill="#7c3aed"/>'
+            '<ellipse cx="300" cy="120" rx="30" ry="15" transform="rotate(-20 300 120)" fill="#fb923c" stroke="#c2410c" stroke-width="2"/>'
+            '<path d="M278 124 q8 -12 14 0 t14 0 t14 0" fill="none" stroke="#c2410c" stroke-width="2"/>'
+            '<ellipse cx="292" cy="215" rx="28" ry="14" transform="rotate(15 292 215)" fill="#fb923c" stroke="#c2410c" stroke-width="2"/>'
+            '<circle cx="150" cy="215" r="4.5" fill="#f472b6"/><circle cx="166" cy="226" r="4.5" fill="#f472b6"/>'
+            '<circle cx="146" cy="236" r="4.5" fill="#f472b6"/><circle cx="170" cy="204" r="4.5" fill="#f472b6"/>'
+        ),
+        "zones": [  # id, name, target x, target y, side, box y
+            ("1", "nucleus", 210, 150, "l", 60),
+            ("2", "cell membrane", 240, 50, "r", 36),
+            ("3", "mitochondrion", 300, 120, "r", 118),
+            ("4", "ribosome", 150, 215, "l", 262),
+            ("5", "cytoplasm", 255, 180, "r", 250),
+        ],
+        "extra_label": "cell wall",
+        "note": "Animal cells have no cell wall, chloroplasts or permanent vacuole.",
+    },
+    "plant": {
+        "title": "A plant cell",
+        "shapes": (
+            '<rect x="90" y="40" width="300" height="240" rx="22" fill="none" stroke="#4ade80" stroke-width="9"/>'
+            '<rect x="100" y="50" width="280" height="220" rx="16" fill="#fde68a" fill-opacity=".14" stroke="#7dd3fc" stroke-width="3"/>'
+            '<ellipse cx="255" cy="160" rx="80" ry="65" fill="#38bdf8" fill-opacity=".4" stroke="#0284c7" stroke-width="3"/>'
+            '<circle cx="160" cy="118" r="30" fill="#c4b5fd" stroke="#8b5cf6" stroke-width="3"/><circle cx="160" cy="118" r="9" fill="#7c3aed"/>'
+            '<ellipse cx="345" cy="95" rx="26" ry="14" fill="#22c55e" stroke="#15803d" stroke-width="2"/>'
+            '<ellipse cx="345" cy="225" rx="26" ry="14" fill="#22c55e" stroke="#15803d" stroke-width="2"/>'
+            '<ellipse cx="160" cy="225" rx="26" ry="14" fill="#22c55e" stroke="#15803d" stroke-width="2"/>'
+            '<ellipse cx="150" cy="178" rx="24" ry="12" transform="rotate(10 150 178)" fill="#fb923c" stroke="#c2410c" stroke-width="2"/>'
+        ),
+        "zones": [
+            ("1", "cell wall", 240, 41, "l", 36),
+            ("2", "cell membrane", 101, 140, "l", 110),
+            ("3", "nucleus", 160, 118, "l", 190),
+            ("4", "mitochondrion", 150, 178, "l", 270),
+            ("5", "chloroplast", 345, 95, "r", 60),
+            ("6", "permanent vacuole", 255, 150, "r", 170),
+        ],
+        "extra_label": "ribosome",
+        "note": "Only plant cells have a cell wall, chloroplasts and a permanent vacuole.",
+    },
+    "bacterium": {
+        "title": "A bacterial cell",
+        "shapes": (
+            '<rect x="60" y="90" width="300" height="140" rx="70" fill="none" stroke="#4ade80" stroke-width="8"/>'
+            '<rect x="68" y="98" width="284" height="124" rx="62" fill="#fde68a" fill-opacity=".14" stroke="#7dd3fc" stroke-width="3"/>'
+            '<path d="M160 160 q20 -42 52 -10 t42 22 q-10 32 -52 22 t-42 -34z" fill="none" stroke="#c084fc" stroke-width="4"/>'
+            '<circle cx="290" cy="150" r="10" fill="none" stroke="#f472b6" stroke-width="3.5"/>'
+            '<circle cx="122" cy="192" r="9" fill="none" stroke="#f472b6" stroke-width="3.5"/>'
+            '<circle cx="240" cy="195" r="4.5" fill="#f9a8d4"/><circle cx="256" cy="205" r="4.5" fill="#f9a8d4"/>'
+            '<circle cx="232" cy="209" r="4.5" fill="#f9a8d4"/>'
+            '<path d="M360 160 q30 -28 55 0 t55 0" fill="none" stroke="#a3e635" stroke-width="4" stroke-linecap="round"/>'
+        ),
+        "zones": [
+            ("1", "cell wall", 200, 91, "l", 40),
+            ("2", "circular DNA", 190, 160, "l", 150),
+            ("3", "cell membrane", 200, 222, "l", 270),
+            ("4", "plasmid", 290, 150, "r", 50),
+            ("5", "flagellum", 389, 146, "r", 140),
+            ("6", "ribosome", 240, 195, "r", 250),
+        ],
+        "extra_label": "nucleus",
+        "note": "A bacterial cell has no nucleus. Its DNA is a single loop in the cytoplasm, plus small rings called plasmids.",
+    },
+}
+
+
+def _diagram_svg(spec) -> str:
+    lines = []
+    for _id, _name, tx, ty, side, by in spec["zones"]:
+        x1 = LEFT_EDGE if side == "l" else RIGHT_EDGE
+        lines.append(
+            f'<line x1="{x1}" y1="{by}" x2="{tx + CELL_SHIFT}" y2="{ty}" stroke="#cbd5e1" stroke-width="1.6"/>'
+            f'<circle cx="{tx + CELL_SHIFT}" cy="{ty}" r="4.5" fill="#fff" stroke="#0f172a" stroke-width="1.5"/>')
+    return (f'<svg viewBox="0 0 {CANVAS_W} 320" xmlns="http://www.w3.org/2000/svg" role="img" '
+            f'aria-label="{spec["title"]}, with numbered boxes to label">'
+            f'<g transform="translate({CELL_SHIFT} 0)">{spec["shapes"]}</g>{"".join(lines)}</svg>')
+
+
+def _label_rounds(rng):
+    keys = list(DIAGRAMS)
+    rng.shuffle(keys)
+    rounds = []
+    for key in keys:
+        spec = DIAGRAMS[key]
+        names = [z[1] for z in spec["zones"]] + [spec["extra_label"]]  # one label that does not belong
+        rng.shuffle(names)
+        rounds.append({
+            "public": {
+                "title": spec["title"], "svg": _diagram_svg(spec), "labels": names,
+                "zones": [{"id": z[0], "side": z[4], "y": z[5]} for z in spec["zones"]],
+            },
+            "private": {"answer": {z[0]: z[1] for z in spec["zones"]}, "note": spec["note"]},
+        })
+    return rounds
+
+
+def _label_grade(private, answer):
+    truth = private["answer"]
+    given = answer if isinstance(answer, dict) else {}
+    right = sum(1 for z, name in truth.items() if given.get(z) == name)
+    ok = right == len(truth)
+    detail = (f"All {right} labels are right. " if ok else f"{right} of {len(truth)} labels are right. ") + private["note"]
+    return ok, detail, {"answer": truth}
+
+
+# ===========================================================================
 # Periodic Table Match  (chemistry: symbols, names and groups)
 # ===========================================================================
 # GCSE-level elements. Symbols that do not match the English name (Na, K, Fe, Cu, Ag, Au, Pb, Sn, Hg)
@@ -351,6 +470,8 @@ GAMES: List[Game] = [
          "Maths · Algebra and fractions", "🕵️", _spot_rounds, _spot_grade),
     Game("memory-match", "Memory Match", "Match each key term to its definition in as few moves as you can.",
          "Flashcards", "🃏", _memory_rounds, _memory_grade, min_seconds=15),
+    Game("label-the-cell", "Label the Cell", "Drag each name onto the right part of an animal, plant and bacterial cell.",
+         "Biology · Cells", "🔬", _label_rounds, _label_grade, min_seconds=20),
     Game("periodic-match", "Periodic Table Match", "Match element symbols to names, and elements to their groups.",
          "Chemistry · Periodic table", "⚛️", _periodic_rounds, _memory_grade, min_seconds=15),
 ]
@@ -397,11 +518,13 @@ def submit_answer(session: GameSession, index, answer) -> dict:
     key = str(index)
     if key in session.results:
         r = session.results[key]
-        return {"correct": r["correct"], "detail": r["detail"], "already_answered": True}
-    correct, detail = game.grade(session.rounds[index]["private"], answer)
-    session.results[key] = {"answer": answer, "correct": bool(correct), "detail": detail}
+        return {"correct": r["correct"], "detail": r["detail"], "already_answered": True,
+                **({"extra": r["extra"]} if "extra" in r else {})}
+    correct, detail, *rest = game.grade(session.rounds[index]["private"], answer)
+    extra = {"extra": rest[0]} if rest else {}
+    session.results[key] = {"answer": answer, "correct": bool(correct), "detail": detail, **extra}
     session.save(update_fields=["results"])
-    return {"correct": bool(correct), "detail": detail, "already_answered": False}
+    return {"correct": bool(correct), "detail": detail, "already_answered": False, **extra}
 
 
 def game_xp_today(student) -> int:
