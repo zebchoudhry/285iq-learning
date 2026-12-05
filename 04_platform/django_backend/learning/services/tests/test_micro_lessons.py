@@ -9,7 +9,7 @@ from learning.models import Lesson, MultipleChoiceOption, Question, Subject, Top
 from learning.services import games
 
 User = get_user_model()
-STEP_TYPES = {"text", "explore", "compare", "check"}
+STEP_TYPES = {"text", "explore", "compare", "worked", "check"}
 
 
 # ---- the data file itself (no database needed) ----------------------------------------
@@ -25,6 +25,9 @@ def test_every_micro_lesson_is_well_formed():
                 assert all(len(job) > 20 for job in step["parts"].values())
             if step["type"] == "compare":
                 assert all(len(r) == len(step["head"]) for r in step["rows"])
+            if step["type"] == "worked":
+                assert len(step["lines"]) >= 3 and step["problem"] and step["answer"], (key, step["title"])
+                assert all(l["do"] and l["why"] for l in step["lines"])
             if step["type"] == "text":
                 assert step["body"] and all(isinstance(p, str) for p in step["body"])
         if spec.get("after"):
@@ -144,3 +147,75 @@ def test_the_page_script_reads_the_question_list_as_the_api_returns_it():
     from django.conf import settings
     html = (Path(settings.BASE_DIR) / "templates" / "micro_lesson.html").read_text(encoding="utf-8")
     assert "r.data.questions" in html and "/api/attempts/" in html and "/api/lesson/' + LESSON + '/micro/" in html
+
+
+# ---- the Biology set --------------------------------------------------------------------
+def _bank():
+    from pathlib import Path
+    from django.conf import settings
+    from learning.services import question_bank
+    return question_bank.parse_directory(Path(settings.BASE_DIR) / "question_bank" / "biology")
+
+
+def test_every_biology_topic_has_exactly_one_micro_lesson_and_each_title_is_in_the_question_bank():
+    topic_of = {}
+    for q in _bank().questions:
+        topic_of[q.lesson] = q.topic
+    biology = [k[1] for k in micro_lessons.MICRO if k[0] == "biology"]
+    assert all(t in topic_of for t in biology), [t for t in biology if t not in topic_of]  # exact titles
+    per_topic = {}
+    for title in biology:
+        per_topic[topic_of[title]] = per_topic.get(topic_of[title], 0) + 1
+    assert per_topic == {t: 1 for t in set(topic_of.values())} and len(per_topic) == 7
+
+
+def test_the_photosynthesis_equation_in_the_lesson_balances():
+    from learning.generators.templates_science import parse_formula
+
+    lesson = micro_lessons.MICRO[("biology", "4.1 - Photosynthesis")]
+    answer = next(s for s in lesson["steps"] if s["type"] == "worked")["answer"]
+    left, right = answer.split("(")[0].split("→")
+
+    def atoms(side):
+        total = {}
+        for term in side.split("+"):
+            m = re.match(r"\s*(\d*)\s*([A-Za-z0-9]+)\s*$", term)
+            n = int(m.group(1) or 1)
+            for el, c in parse_formula(m.group(2)).items():
+                total[el] = total.get(el, 0) + n * c
+        return total
+
+    assert atoms(left) == atoms(right) == {"C": 6, "H": 12, "O": 18}
+
+
+def test_the_punnett_square_answer_matches_the_cross_worked_out_by_computer():
+    from itertools import product
+
+    lesson = micro_lessons.MICRO[("biology", "6.9 - Genetic Diagrams & Punnet Squares")]
+    worked = next(s for s in lesson["steps"] if s["type"] == "worked")
+    offspring = ["".join(sorted(a + b)) for a, b in product("Tt", "Tt")]  # capital T sorts first
+    assert sorted(offspring) == ["TT", "Tt", "Tt", "tt"]
+    assert offspring.count("tt") / 4 == 0.25 and sum("T" in o for o in offspring) == 3
+    assert "25%" in worked["answer"] and "3 : 1" in worked["answer"] and "TT, Tt, Tt, tt" in " ".join(l["do"] for l in worked["lines"])
+
+
+def test_ecology_lesson_uses_the_spec_examples_of_biotic_and_abiotic_factors():
+    rows = next(s for s in micro_lessons.MICRO[("biology", "Ecology - Lesson 1")]["steps"] if s["type"] == "compare" and s["head"][0].startswith("Biotic"))["rows"]
+    biotic = {r[0] for r in rows if r[0]}
+    abiotic = {r[1] for r in rows if r[1]}
+    assert {"Availability of food", "New predators arriving", "New pathogens"} <= biotic
+    assert {"Light intensity", "Temperature", "Moisture levels"} <= abiotic and not biotic & abiotic
+
+
+def test_homeostasis_lesson_states_the_three_parts_in_order_and_37_degrees():
+    lesson = micro_lessons.MICRO[("biology", "5.1 - Homeostasis")]
+    parts = [r[0] for r in next(s for s in lesson["steps"] if s["type"] == "compare")["rows"]]
+    assert parts == ["Receptor", "Coordination centre", "Effector"]
+    assert "37" in next(s for s in lesson["steps"] if s["type"] == "worked")["answer"]
+
+
+def test_the_worked_step_screen_reveals_one_line_at_a_time():
+    from pathlib import Path
+    from django.conf import settings
+    html = (Path(settings.BASE_DIR) / "templates" / "micro_lesson.html").read_text(encoding="utf-8")
+    assert "worked: worked" in html and "Show the next step" in html and "Show the answer" in html

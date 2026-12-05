@@ -45,6 +45,9 @@
         .opt:hover:not(:disabled) { border-color: var(--cyan); }
         .opt.good { border-color: var(--green); background: rgba(52,211,153,.15); } .opt.bad { border-color: var(--red); background: rgba(248,113,113,.13); }
         .why { background: var(--surface2); border-radius: 12px; padding: 12px 14px; margin-top: 8px; }
+        .wstep { background: var(--surface2); border-left: 4px solid var(--cyan); border-radius: 10px; padding: 10px 14px; margin: 8px 0; }
+        .wstep b { color: var(--cyan); } .wstep span { display: block; color: var(--muted); font-size: 15px; margin-top: 2px; }
+        .ans { background: rgba(52,211,153,.13); border: 1px solid rgba(52,211,153,.5); border-radius: 12px; padding: 12px 14px; margin: 10px 0; font-weight: 700; }
         .big { font-size: 44px; font-weight: 800; color: var(--gold); }
         .links { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
         [hidden] { display: none !important; }
@@ -86,7 +89,7 @@
         window.scrollTo({ top: 0 });
         if (last) return finish();
         var s = D.steps[i];
-        ({ text: text, explore: explore, compare: compare, check: check })[s.type](s);
+        ({ text: text, explore: explore, compare: compare, worked: worked, check: check })[s.type](s);
     }
 
     function text(s) {
@@ -115,6 +118,19 @@
         $('card').innerHTML = '<h2>' + esc(s.title) + '</h2><table><thead><tr>' + s.head.map(function (h) { return '<th>' + esc(h) + '</th>'; }).join('') + '</tr></thead><tbody>' +
             s.rows.map(function (r) { return '<tr>' + r.map(function (v, k) { return cell(v, k); }).join('') + '</tr>'; }).join('') + '</tbody></table>' +
             (s.tip ? '<p class="tip">' + esc(s.tip) + '</p>' : '');
+    }
+
+    function worked(s) {
+        var shown = 0;
+        $('card').innerHTML = '<h2>' + esc(s.title) + '</h2><p><strong>' + esc(s.problem) + '</strong></p><div id="ws"></div><div id="wa" class="ans" hidden></div>' +
+            '<button type="button" class="btn" id="wn">Show the first step</button>';
+        $('wn').onclick = function () {
+            if (shown < s.lines.length) {
+                var l = s.lines[shown++], d = document.createElement('div'); d.className = 'wstep';
+                d.innerHTML = '<b>Step ' + shown + '.</b> ' + esc(l.do) + '<span>' + esc(l.why) + '</span>'; $('ws').appendChild(d);
+                $('wn').textContent = shown < s.lines.length ? 'Show the next step' : 'Show the answer';
+            } else { $('wa').textContent = s.answer; $('wa').hidden = false; $('wn').hidden = true; }
+        };
     }
 
     function check(s) {
