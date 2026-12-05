@@ -137,7 +137,7 @@
     function setScore() { $('score-pill').textContent = 'Score ' + S.score; $('score-pill').hidden = false; }
     function setRound() {
         const total = S.session.rounds.length;
-        if (slug === 'memory-match') { $('round-pill').hidden = true; return; }
+        if (R[slug] === R['memory-match']) { $('round-pill').hidden = true; return; }
         $('round-pill').textContent = 'Round ' + Math.min(S.i + 1, total) + ' / ' + total; $('round-pill').hidden = false;
     }
     function feedback(res) {
@@ -297,7 +297,7 @@
     R['memory-match'] = {
         render() {
             const tiles = S.session.rounds[0].tiles; let first = null, lock = false, matched = 0, moves = 0;
-            $('stage').innerHTML = '<p class="prompt">Flip two tiles. Match each term to its definition. <span id="moves">Moves: 0</span></p><div class="tiles" id="tiles"></div>';
+            $('stage').innerHTML = '<p class="prompt">' + esc(S.session.rounds[0].prompt || 'Flip two tiles. Match each term to its definition.') + ' <span id="moves">Moves: 0</span></p><div class="tiles" id="tiles"></div>';
             const grid = $('tiles');
             tiles.forEach(t => {
                 const b = document.createElement('button'); b.type = 'button'; b.className = 'tile'; b.dataset.id = t.id;
@@ -322,6 +322,8 @@
             };
         },
     };
+
+    R['periodic-match'] = R['memory-match'];  // same tiles, different pairs
 
     // ----- flow ----------------------------------------------------------
     async function finish() {
