@@ -5,7 +5,11 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from learning.services.daily_session import build_daily_session
+from django.shortcuts import get_object_or_404
+
+from learning.models import Lesson, Subject
+from learning.services import revision_timetable as rt
+from learning.services.daily_session import SECONDS_PER_ITEM, _question_item, build_daily_session
 from learning.services.exam_progress import build_exam_progress
 
 
@@ -25,6 +29,38 @@ def daily_session(request):
 def exam_progress(request):
     """Readiness bar per subject, days to exam, and whether the student is on pace."""
     return Response(build_exam_progress(request.user))
+
+
+def _as_session(questions, source, summary):
+    items = [_question_item(q, source) for q in questions]
+    return {"count": len(items), "minutes": max(1, round(len(items) * SECONDS_PER_ITEM["question"] / 60)) if items else 0,
+            "summary": summary, "items": items}
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def baseline_session(request, subject_id):
+    """One question from every lesson not yet answered, so the timetable starts from real evidence."""
+    subject = get_object_or_404(Subject, id=subject_id, is_active=True)
+    questions = rt.baseline_questions(request.user, subject)
+    data = _as_session(questions, "baseline", f"baseline check, one question from each {subject.display_name} lesson")
+    data["baseline"] = {"subject_id": subject.id, **rt.baseline_status(request.user, subject)}
+    return Response(data)
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def lesson_drill(request, lesson_id):
+    """One timetable drill: a short set of questions on a single lesson."""
+    lesson = get_object_or_404(Lesson, id=lesson_id, is_active=True)
+    return Response(_as_session(rt.drill_questions(request.user, lesson), "drill", f"drill on {lesson.title}"))
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def timetable(request):
+    """Revision timetable built from the baseline: drills per weak lesson, cram days before each exam."""
+    return Response(rt.build_timetable(request.user))
 
 
 @ensure_csrf_cookie
