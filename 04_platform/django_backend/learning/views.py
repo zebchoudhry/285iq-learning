@@ -1934,7 +1934,8 @@ def mock_exam_submit(request, attempt_id):
 @api_view(['POST'])
 @permission_classes([DRFIsAuthenticated])
 def submit_attempt(request):
-    limit_response = check_free_tier_limits(request.user)
+    from .services.subscription_limits import is_baseline_answer
+    limit_response = None if is_baseline_answer(request.user, request.data) else check_free_tier_limits(request.user)
     if limit_response is not None:
         return limit_response
 
