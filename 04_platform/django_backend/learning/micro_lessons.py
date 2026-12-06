@@ -90,9 +90,10 @@ MICRO = {
 }
 
 
-from . import micro_lessons_biology  # noqa: E402  (one module per subject keeps each file reviewable)
+from . import micro_lessons_biology, micro_lessons_chemistry  # noqa: E402  (one module per subject keeps each file reviewable)
 
 MICRO.update(micro_lessons_biology.MICRO)
+MICRO.update(micro_lessons_chemistry.MICRO)
 
 
 def _key(lesson):

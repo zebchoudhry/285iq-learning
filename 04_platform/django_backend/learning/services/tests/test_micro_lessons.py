@@ -219,3 +219,96 @@ def test_the_worked_step_screen_reveals_one_line_at_a_time():
     from django.conf import settings
     html = (Path(settings.BASE_DIR) / "templates" / "micro_lesson.html").read_text(encoding="utf-8")
     assert "worked: worked" in html and "Show the next step" in html and "Show the answer" in html
+
+
+# ---- Chemistry: titles and facts checked independently of the lesson text --------------
+def _chem(key):
+    return micro_lessons.MICRO[("chemistry", key)]
+
+
+def _worked(lesson):
+    return [s for s in lesson["steps"] if s["type"] == "worked"]
+
+
+def test_every_chemistry_topic_has_exactly_one_micro_lesson_and_each_title_is_in_the_question_bank():
+    from pathlib import Path
+    from django.conf import settings
+    from learning.services import question_bank
+
+    bank = question_bank.parse_directory(Path(settings.BASE_DIR) / "question_bank" / "chemistry")
+    topic_of = {q.lesson: q.topic for q in bank.questions}
+    titles = [k[1] for k in micro_lessons.MICRO if k[0] == "chemistry"]
+    assert all(t in topic_of for t in titles), [t for t in titles if t not in topic_of]
+    per_topic = {}
+    for t in titles:
+        per_topic[topic_of[t]] = per_topic.get(topic_of[t], 0) + 1
+    assert per_topic == {t: 1 for t in set(topic_of.values())} and len(per_topic) == 7
+
+
+def _shells(n):
+    out = []
+    for cap in (2, 8, 8):
+        take = min(n, cap)
+        if take:
+            out.append(take)
+        n -= take
+    return ",".join(map(str, out))
+
+
+def test_electronic_structures_follow_the_filling_rules_and_the_group_rule():
+    lesson = _chem("1.8 - Electronic Structure")
+    assert _worked(lesson)[0]["answer"] == _shells(11) == "2,8,1"
+    rows = next(s for s in lesson["steps"] if s["type"] == "compare")["rows"]
+    for _name, z, structure, group in rows:
+        assert structure == _shells(int(z)), _name
+        assert structure.split(",")[-1] == group or (group == "0" and structure in {"2", "2,8", "2,8,8"}), _name
+
+
+def test_ionic_bonding_example_uses_the_right_shells_and_charges():
+    steps = " ".join(l["do"] for l in _worked(_chem("2.2 - Ionic Bonding"))[0]["lines"])
+    assert _shells(11).endswith(",1") and _shells(17).endswith(",7")  # Na loses 1, Cl gains 1
+    assert "Na+" in steps and "Cl−" in steps
+    charge = {"1": "1+", "2": "2+", "6": "2−", "7": "1−"}
+    rows = next(s for s in _chem("2.2 - Ionic Bonding")["steps"] if s["type"] == "compare")["rows"]
+    assert {r[0]: r[2] for r in rows} == charge
+
+
+def test_mole_answers_match_the_arithmetic():
+    AR = {"C": 12, "O": 16, "Ca": 40}
+    mr_co2, mr_caco3 = AR["C"] + 2 * AR["O"], AR["Ca"] + AR["C"] + 3 * AR["O"]
+    first, second = _worked(_chem("3.2 - Moles & Mass"))
+    assert (mr_co2, 88 / mr_co2) == (44, 2) and first["answer"] == "2 moles"
+    assert (mr_caco3, 0.25 * mr_caco3) == (100, 25) and second["answer"] == "25 g"
+
+
+def test_the_acid_equation_balances():
+    from learning.generators.templates_science import parse_formula
+
+    answer = _worked(_chem("4.1 - Acids & Bases"))[0]["answer"]
+    left, right = answer.split("→")
+
+    def atoms(side):
+        total = {}
+        for term in side.split("+"):
+            m = re.match(r"\s*(\d*)\s*([A-Za-z0-9]+)\s*$", term)
+            for el, c in parse_formula(m.group(2)).items():
+                total[el] = total.get(el, 0) + int(m.group(1) or 1) * c
+        return total
+
+    assert atoms(left) == atoms(right) == {"Mg": 1, "S": 1, "O": 5, "H": 2}
+
+
+def test_the_alkane_formulae_follow_cnh2n_plus_2():
+    rows = next(s for s in _chem("7.1 - Hydrocarbons")["steps"] if s["type"] == "compare")["rows"]
+    for _name, c, formula in rows:
+        n = int(c)
+        assert formula == f"C{n if n > 1 else ''}H{2 * n + 2}", _name
+    assert _worked(_chem("7.1 - Hydrocarbons"))[0]["answer"] == f"C5H{2 * 5 + 2}"
+
+
+def test_energy_and_rate_lessons_state_the_spec_ideas():
+    exo = _chem("5.1 - Exothermic & Endothermic Reactions")
+    assert _worked(exo)[0]["answer"] == "Exothermic" and 35 - 20 > 0
+    rows = next(s for s in _chem("6.2 - Factors Affecting Rates of Reaction & Collision Theory")["steps"] if s["type"] == "compare")["rows"]
+    assert [r[0] for r in rows] == ["Higher temperature", "Higher concentration or pressure", "Larger surface area", "Catalyst"]
+    assert "lower activation energy" in rows[3][1]
