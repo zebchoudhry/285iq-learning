@@ -90,14 +90,17 @@ MICRO = {
 }
 
 
-from . import micro_lessons_biology, micro_lessons_chemistry  # noqa: E402  (one module per subject keeps each file reviewable)
+from . import micro_lessons_biology, micro_lessons_chemistry, micro_lessons_maths, micro_lessons_physics  # noqa: E402  (one module per subject keeps each file reviewable)
 
 MICRO.update(micro_lessons_biology.MICRO)
 MICRO.update(micro_lessons_chemistry.MICRO)
+MICRO.update(micro_lessons_physics.MICRO)
+MICRO.update(micro_lessons_maths.MICRO)
 
-from . import book_reference, lesson_diagrams  # noqa: E402
+from . import book_reference, lesson_diagrams, lesson_diagrams_pm  # noqa: E402
 
-for _k, _d in lesson_diagrams.STEPS.items():  # a diagram goes straight after the opening text step
+DIAGRAMS = {**lesson_diagrams.STEPS, **lesson_diagrams_pm.STEPS}
+for _k, _d in DIAGRAMS.items():  # a diagram goes straight after the opening text step
     MICRO[_k]["steps"].insert(1, _d)
 
 
