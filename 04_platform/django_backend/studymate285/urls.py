@@ -27,6 +27,7 @@ from learning import micro_views, seo_views
 from learning.boss_views import boss_page
 from learning.session_views import map_page, today_page
 from learning.my_cards_views import my_cards_page
+from learning.marking_views import written_page
 from learning.game_views import game_play_page, games_hub_page
 from learning.views import frontend_view, lessons_page, quiz_page, parent_dashboard_page, revision_planner_page, mock_tests_page, subjects_page, flashcards_page, mistakes_page, mistake_retry_page, exam_readiness_page, subject_detail_page
 from learning.billing_views import (
@@ -69,6 +70,7 @@ urlpatterns = [
     path('mock-tests/', mock_tests_page, name='mock_tests_page'),
     path('flashcards/', flashcards_page, name='flashcards_page'),
     path('my-cards/', my_cards_page, name='my_cards_page'),
+    path('written/', written_page, name='written_page'),
     path('today/', today_page, name='today_page'),
     path('map/', map_page, name='confidence_map_page'),
     path('mistakes/', mistakes_page, name='mistakes_page'),
