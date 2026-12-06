@@ -78,6 +78,7 @@ urlpatterns = [
     path('robots.txt', seo_views.robots_txt, name='robots_txt'),
     path('sitemap.xml', seo_views.sitemap_xml, name='sitemap_xml'),
     path('llms.txt', seo_views.llms_txt, name='llms_txt'),
+    path('googlecd88e9a3e57f0f7b.html', seo_views.google_verification, name='google_verification'),
     path('', seo_views.home, name='frontend'),  # landing page for visitors, dashboard for students
 ]
 

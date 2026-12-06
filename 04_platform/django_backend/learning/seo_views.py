@@ -322,6 +322,11 @@ def sitemap_xml(request):
     return HttpResponse(xml, content_type="application/xml; charset=utf-8")
 
 
+def google_verification(request):
+    """Google Search Console ownership check (the HTML-file method). The meta tag in the public pages does the same job."""
+    return HttpResponse("google-site-verification: googlecd88e9a3e57f0f7b.html", content_type="text/html; charset=utf-8")
+
+
 def llms_txt(request):
     counts = content_counts()
     lines = [
