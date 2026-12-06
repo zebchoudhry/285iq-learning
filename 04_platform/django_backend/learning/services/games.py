@@ -23,6 +23,7 @@ from learning.generators.templates_science import (
     ALPHA_EMITTERS, ANIONS, BETA_EMITTERS, CATIONS, REACTIONS, _equation_text,
     ionic_formula, parse_formula,
 )
+from learning.data.sort_sets import SORT_SETS
 from learning.models import Flashcard, GameSession
 from learning.services import gamification
 
@@ -455,6 +456,26 @@ def _periodic_rounds(rng):
 
 
 # ===========================================================================
+# Sort Drop  (any subject: steer each falling block into the right column)
+# ===========================================================================
+SORT_BLOCKS = 20
+
+
+def _sort_rounds(rng):
+    chosen = rng.choice(SORT_SETS)
+    items = rng.sample(chosen["items"], min(SORT_BLOCKS, len(chosen["items"])))
+    return [{"public": {"item": text, "columns": chosen["columns"], "set": chosen["title"]},
+             "private": {"column": col, "item": text, "columns": chosen["columns"], "why": why}}
+            for text, col, why in items]
+
+
+def _sort_grade(private, answer):
+    right = private["columns"][private["column"]]
+    return (isinstance(answer, int) and not isinstance(answer, bool) and answer == private["column"],
+            f"{private['item']}: {right}. {private['why']}")
+
+
+# ===========================================================================
 # Registry
 # ===========================================================================
 GAMES: List[Game] = [
@@ -474,6 +495,8 @@ GAMES: List[Game] = [
          "Biology · Cells", "🔬", _label_rounds, _label_grade, min_seconds=20),
     Game("periodic-match", "Periodic Table Match", "Match element symbols to names, and elements to their groups.",
          "Chemistry · Periodic table", "⚛️", _periodic_rounds, _memory_grade, min_seconds=15),
+    Game("sort-drop", "Sort Drop", "Blocks fall. Steer each one into the right column before the stack reaches the top.",
+         "Mixed topics", "🧱", _sort_rounds, _sort_grade, min_seconds=30),
 ]
 BY_SLUG = {g.slug: g for g in GAMES}
 

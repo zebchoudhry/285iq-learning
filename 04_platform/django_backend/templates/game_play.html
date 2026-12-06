@@ -98,6 +98,14 @@
         .dot { width: 14px; height: 14px; border-radius: 50%; }
         .dot.ok { background: var(--success); } .dot.no { background: var(--danger); }
         .levelup { color: var(--purple); font-weight: 700; margin-top: 8px; }
+        .sd-field { position: relative; border: 1px solid #334155; border-radius: 14px; background: #0b1220; overflow: hidden; touch-action: manipulation; }
+        .sd-bin { position: absolute; top: 0; bottom: 0; border: 0; border-left: 1px dashed #1e293b; background: transparent; color: #e2e8f0; font: inherit; font-weight: 800; cursor: pointer; padding: 0; display: flex; align-items: flex-end; }
+        .sd-bin span { width: 100%; display: flex; align-items: center; justify-content: center; background: #1e3a5f; border-top: 2px solid #22d3ee; font-size: 14px; padding: 0 4px; }
+        .sd-block { position: absolute; pointer-events: none; padding: 3px 4px; height: 64px; transition: left .08s linear, opacity .25s; }
+        .sd-card { height: 100%; display: flex; align-items: center; justify-content: center; text-align: center; padding: 4px; border-radius: 8px; background: #7c3aed; color: #fff; font-size: 12px; line-height: 1.2; font-weight: 700; overflow: hidden; }
+        .sd-card.bad { background: #7f1d1d; color: #fecaca; }
+        .sd-block.good { opacity: 0; } .sd-block.good .sd-card { background: #16a34a; }
+        .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
         [hidden] { display: none !important; }
         @media (max-width: 480px) { .big-number { font-size: 56px; } .tiles { grid-template-columns: repeat(2, 1fr); } }
         @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
@@ -408,6 +416,82 @@
             };
         },
     };
+    R['sort-drop'] = (function () {
+        const FIELD_H = 460, BIN_H = 52, BLOCK_H = 64, MAX_STACK = 4, FLOOR = FIELD_H - BIN_H;
+        let n = 0, idx = 0, lane = 0, y = 0, fast = false, busy = false, combo = 0, block = null, last = 0, raf = 0;
+        let stacks = [];
+        const field = () => $('sd-field');
+        function info() { $('sd-info').textContent = 'Combo ' + combo + ' (3 in a row clears a stuck block)  ·  Highest stack ' + Math.max.apply(null, stacks.map(s => s.length)) + ' / ' + MAX_STACK; }
+        function drawStack() {
+            field().querySelectorAll('.sd-stuck').forEach(e => e.remove());
+            stacks.forEach((s, l) => s.forEach((text, level) => {
+                const d = document.createElement('div'); d.className = 'sd-block sd-stuck';
+                d.style.left = (l * 100 / n) + '%'; d.style.width = (100 / n) + '%'; d.style.top = (FLOOR - BLOCK_H * (level + 1)) + 'px';
+                d.innerHTML = '<div class="sd-card bad">' + esc(text) + '</div>'; field().appendChild(d);
+            }));
+        }
+        function place() { block.style.left = (lane * 100 / n) + '%'; block.style.top = y + 'px'; }
+        function canMove(to) { return to >= 0 && to < n && y + BLOCK_H <= FLOOR - BLOCK_H * stacks[to].length; }
+        function move(d) { if (!busy && canMove(lane + d)) { lane += d; place(); } }
+        function drop(to) { if (busy) return; if (to != null && canMove(to)) { lane = to; place(); } fast = true; }
+        function spawn() {
+            if (S.over) return;
+            if (idx >= S.session.rounds.length) { finish(); return; }
+            const r = S.session.rounds[idx]; S.i = idx; setRound();
+            lane = Math.floor((n - 1) / 2); y = 0; fast = false; busy = false;
+            block = document.createElement('div'); block.className = 'sd-block'; block.style.width = (100 / n) + '%';
+            block.innerHTML = '<div class="sd-card">' + esc(r.item) + '</div>'; field().appendChild(block); place();
+            $('sd-live').textContent = r.item;
+            last = performance.now(); raf = requestAnimationFrame(frame);
+        }
+        function frame(now) {
+            if (S.over || busy) return;
+            const dt = Math.min((now - last) / 1000, 0.05); last = now;
+            const seconds = Math.max(2.5, 7 * Math.pow(0.94, idx)), speed = (FLOOR - BLOCK_H) / seconds * (fast ? 8 : 1);
+            y += speed * dt;
+            const landY = FLOOR - BLOCK_H * (stacks[lane].length + 1);
+            if (y >= landY) { y = landY; place(); land(); return; }
+            place(); raf = requestAnimationFrame(frame);
+        }
+        async function land() {
+            busy = true;
+            let res = null;
+            for (let t = 0; t < 3 && !res; t++) { res = await answer(idx, lane); if (!res) await new Promise(r => setTimeout(r, 500)); }
+            if (!res) { block.remove(); finish(); return; }
+            feedback(res);
+            if (res.correct) {
+                combo++; block.classList.add('good'); setTimeout(() => block.remove(), 250);
+                if (combo % 3 === 0) {
+                    let big = 0; stacks.forEach((s, l) => { if (s.length > stacks[big].length) big = l; });
+                    if (stacks[big].length) { stacks[big].pop(); drawStack(); }
+                }
+            } else {
+                combo = 0; block.remove(); stacks[lane].push(S.session.rounds[idx].item); drawStack();
+            }
+            info(); idx++;
+            if (stacks.some(s => s.length >= MAX_STACK)) { say('The stack reached the top. Game over.'); finish(); return; }
+            setTimeout(spawn, 700);
+        }
+        return {
+            render(round0) {
+                n = round0.columns.length; idx = 0; combo = 0; stacks = round0.columns.map(() => []);
+                $('stage').innerHTML = '<p class="prompt">' + esc(round0.set) + '</p>' +
+                    '<div class="sd-field" id="sd-field" style="height:' + FIELD_H + 'px">' +
+                    round0.columns.map((c, i) => '<button type="button" class="sd-bin" data-lane="' + i + '" style="left:' + (i * 100 / n) + '%;width:' + (100 / n) + '%">' +
+                        '<span style="height:' + BIN_H + 'px">' + esc(c) + '</span></button>').join('') + '</div>' +
+                    '<div class="keys" id="sd-info"></div><div class="keys">Keys: ← → move, ↓ or space drops. Or tap a column to move there and drop.</div>' +
+                    '<div class="sr-only" id="sd-live" aria-live="polite"></div>';
+                field().querySelectorAll('.sd-bin').forEach(b => b.onclick = () => drop(+b.dataset.lane));
+                info(); spawn();
+            },
+            key(e) {
+                if (e.key === 'ArrowLeft') { move(-1); e.preventDefault(); }
+                else if (e.key === 'ArrowRight') { move(1); e.preventDefault(); }
+                else if (e.key === 'ArrowDown' || e.key === ' ') { drop(); e.preventDefault(); }
+            },
+        };
+    })();
+
     R['periodic-match'] = R['memory-match'];  // same tiles, different pairs
 
     // ----- flow ----------------------------------------------------------
