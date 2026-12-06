@@ -4,7 +4,7 @@ from . import views
 from . import parent_dashboard_views
 from . import boss_views
 from . import game_views
-from . import session_views
+from . import my_cards_views, session_views
 from . import micro_views
 from . import book_views
 
@@ -23,6 +23,8 @@ urlpatterns = [
     path('subject/<int:subject_id>/topics/', views.get_subject_topics, name='subject-topics'),
     path('subject/<int:subject_id>/detail/', views.get_subject_detail, name='subject-detail'),
     path('topic/<int:topic_id>/lessons/', views.get_topic_lessons, name='topic-lessons'),
+    path('flashcards/mine/', my_cards_views.my_cards, name='my-cards'),
+    path('flashcards/mine/<int:card_id>/', my_cards_views.my_card, name='my-card'),
     path('flashcards/decks/', views.flashcard_decks, name='flashcard-decks'),
     path('flashcards/topic/<int:topic_id>/', views.flashcard_list, name='flashcard-list'),
     path('flashcards/topic/<int:topic_id>/due/', views.flashcards_due, name='flashcard-due'),
@@ -47,6 +49,7 @@ urlpatterns = [
     path('baseline/<int:subject_id>/', session_views.baseline_session, name='baseline-session'),
     path('drill/<int:lesson_id>/', session_views.lesson_drill, name='lesson-drill'),
     path('timetable/', session_views.timetable, name='timetable'),
+    path('confidence-map/', session_views.confidence_map, name='confidence-map'),
     path('loop-metrics/', views.loop_metrics, name='loop-metrics'),
     path('loop-metrics/summary/', views.loop_metrics_summary, name='loop-metrics-summary'),
     path('leaderboard/', views.leaderboard, name='leaderboard'),
