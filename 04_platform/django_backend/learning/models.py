@@ -223,12 +223,29 @@ class Question(models.Model):
         return self.specific_exam_boards.filter(id=exam_board.id).exists()
 
 
+class Misconception(models.Model):
+    """A specific wrong idea students hold (for example "thinks heavier objects fall faster"), shared by many wrong options."""
+    subject = models.ForeignKey(Subject, on_delete=models.CASCADE, related_name='misconceptions')
+    label = models.CharField(max_length=120)
+    correction = models.TextField(help_text='One or two sentences that put the idea right')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ('subject', 'label')
+        ordering = ['subject', 'label']
+
+    def __str__(self):
+        return self.label
+
+
 class MultipleChoiceOption(models.Model):
     """MCQ option for a question."""
     question = models.ForeignKey(Question, on_delete=models.CASCADE, related_name='options')
     option_text = models.CharField(max_length=500)
     is_correct = models.BooleanField(default=False)
     order = models.PositiveIntegerField(default=0)
+    misconception = models.ForeignKey(Misconception, null=True, blank=True, on_delete=models.SET_NULL, related_name='options',
+                                      help_text='The wrong idea a student shows by choosing this option')
 
     class Meta:
         ordering = ['order']
@@ -309,6 +326,7 @@ class QuizAttempt(models.Model):
         default=False,
         help_text='The student said they guessed; a lucky guess does not count toward being secure',
     )
+    misconception = models.ForeignKey('Misconception', null=True, blank=True, on_delete=models.SET_NULL, related_name='attempts')
 
     class Meta:
         ordering = ['-attempted_at']

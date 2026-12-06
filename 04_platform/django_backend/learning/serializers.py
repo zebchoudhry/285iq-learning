@@ -323,11 +323,13 @@ class AttemptSerializer(serializers.Serializer):
         selected_option_id = validated_data.get('selected_option_id')
         raw_answer = validated_data.get("answer") or ""
         is_correct = False
+        misconception = None
 
         if selected_option_id:
             try:
-                opt = MultipleChoiceOption.objects.get(id=selected_option_id, question=question)
+                opt = MultipleChoiceOption.objects.select_related('misconception').get(id=selected_option_id, question=question)
                 is_correct = opt.is_correct
+                misconception = None if is_correct else opt.misconception
             except MultipleChoiceOption.DoesNotExist:
                 is_correct = False
         else:
@@ -341,6 +343,7 @@ class AttemptSerializer(serializers.Serializer):
             time_spent_ms=validated_data.get('time_spent_ms') or 0,
             time_to_first_action_ms=validated_data.get('time_to_first_action_ms'),
             guessed=validated_data.get('confidence_level') == 'guessed',
+            misconception=misconception,
         )
 
         # Classify the mistake and prepare a hint + explanation for the student.

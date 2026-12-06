@@ -89,3 +89,11 @@ def today_page(request):
 def predicted_grades(request):
     """Predicted grade and range for every subject the student has started."""
     return Response({"subjects": [predict_subject_grade(request.user, s) for s in Subject.objects.filter(is_active=True).order_by("display_name")]})
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def misconceptions(request):
+    """Wrong ideas the student keeps showing, with the correction for each."""
+    from learning.services.misconceptions import recurring
+    return Response({"misconceptions": recurring(request.user)})

@@ -53,6 +53,7 @@ urlpatterns = [
     path('drill/<int:lesson_id>/', session_views.lesson_drill, name='lesson-drill'),
     path('timetable/', session_views.timetable, name='timetable'),
     path('predicted-grades/', session_views.predicted_grades, name='predicted-grades'),
+    path('misconceptions/', session_views.misconceptions, name='misconceptions'),
     path('confidence-map/', session_views.confidence_map, name='confidence-map'),
     path('loop-metrics/', views.loop_metrics, name='loop-metrics'),
     path('loop-metrics/summary/', views.loop_metrics_summary, name='loop-metrics-summary'),
