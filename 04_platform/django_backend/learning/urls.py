@@ -4,7 +4,7 @@ from . import views
 from . import parent_dashboard_views
 from . import boss_views
 from . import game_views
-from . import my_cards_views, session_views
+from . import marking_views, my_cards_views, session_views
 from . import micro_views
 from . import book_views
 
@@ -23,6 +23,9 @@ urlpatterns = [
     path('subject/<int:subject_id>/topics/', views.get_subject_topics, name='subject-topics'),
     path('subject/<int:subject_id>/detail/', views.get_subject_detail, name='subject-detail'),
     path('topic/<int:topic_id>/lessons/', views.get_topic_lessons, name='topic-lessons'),
+    path('written/', marking_views.written_list, name='written-list'),
+    path('written/<int:question_id>/mark/', marking_views.written_mark, name='written-mark'),
+    path('written/dispute/<int:marked_id>/', marking_views.written_dispute, name='written-dispute'),
     path('flashcards/mine/', my_cards_views.my_cards, name='my-cards'),
     path('flashcards/mine/<int:card_id>/', my_cards_views.my_card, name='my-card'),
     path('flashcards/decks/', views.flashcard_decks, name='flashcard-decks'),

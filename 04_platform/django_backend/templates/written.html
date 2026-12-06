@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Written answers - 285IQ</title>
+    <link rel="stylesheet" href="/static/learning/app_theme.css">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #020817; min-height: 100vh; padding: 20px; color: #e5e7eb; }
+        .wrap { max-width: 720px; margin: 0 auto; }
+        a { color: #7dd3fc; font-weight: 700; text-decoration: none; }
+        h1 { font-size: 26px; color: #fff; margin: 16px 0 6px; }
+        .sub { color: #c7d2fe; margin-bottom: 18px; line-height: 1.5; }
+        .card { background: rgba(15,23,42,0.7); border: 1px solid rgba(199,210,254,0.25); border-radius: 14px; padding: 18px; margin-bottom: 16px; }
+        .meta { font-size: 12px; color: #94a3b8; }
+        .q { font-size: 17px; color: #fff; margin: 6px 0 10px; white-space: pre-wrap; line-height: 1.45; }
+        textarea { width: 100%; min-height: 120px; font: inherit; padding: 10px 12px; border-radius: 10px; border: 1px solid #334155; background: #111827; color: #f1f5f9; resize: vertical; }
+        .count { font-size: 12px; color: #94a3b8; text-align: right; }
+        button { font: inherit; font-weight: 700; padding: 10px 16px; border-radius: 10px; border: 0; cursor: pointer; background: #22d3ee; color: #0f172a; margin-top: 10px; }
+        button:disabled { opacity: .5; cursor: wait; }
+        button.ghost { background: transparent; color: #cbd5e1; border: 1px solid #475569; margin-left: 8px; }
+        .msg { margin-top: 10px; font-size: 14px; color: #fca5a5; min-height: 18px; }
+        .score { font-size: 22px; font-weight: 800; color: #fff; margin: 12px 0 6px; }
+        .pt { padding: 8px 10px; border-radius: 8px; margin: 6px 0; background: #111827; border-left: 4px solid #475569; }
+        .pt.met { border-left-color: #34d399; }
+        .pt.miss { border-left-color: #f87171; }
+        .pt .c { font-size: 13px; color: #94a3b8; margin-top: 2px; }
+        .fb { color: #c7d2fe; margin: 10px 0; line-height: 1.5; }
+        .model { margin-top: 10px; padding-top: 10px; border-top: 1px solid #1e293b; color: #cbd5e1; white-space: pre-wrap; }
+    </style>
+</head>
+<body class="iq-app">
+<div class="wrap">
+    <a href="/today/">&larr; Today</a>
+    <h1>Written answers</h1>
+    <p class="sub">Write your answer the way you would in the exam. It is marked point by point against the mark scheme, and you see exactly which marks you missed. <span id="left"></span></p>
+    <div id="box"><div class="card">Loading...</div></div>
+</div>
+<script>
+(function () {
+    function cookie(n) { var m = document.cookie.match('(^|;)\\s*' + n + '=([^;]+)'); return m ? decodeURIComponent(m[2]) : ''; }
+    function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+    var box = document.getElementById('box'), left = document.getElementById('left'), queue = [], idx = 0, limit = 0, used = 0;
+    function post(url, body) {
+        return fetch(url, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': cookie('csrftoken') }, body: JSON.stringify(body || {}) })
+            .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); });
+    }
+    function showLeft() { left.textContent = limit ? (Math.max(limit - used, 0) + ' marked answers left today.') : ''; }
+    function show() {
+        box.replaceChildren(); showLeft();
+        var q = queue[idx];
+        if (!q) { box.appendChild(el('div', 'card', queue.length ? 'That is all for now. Come back tomorrow for more.' : 'No written questions are ready yet. They are being added.')); return; }
+        var card = el('div', 'card');
+        card.appendChild(el('div', 'meta', q.subject + ' - ' + q.lesson + ' - ' + q.marks + ' marks'));
+        card.appendChild(el('div', 'q', q.text));
+        var ta = el('textarea'); ta.maxLength = 1500; ta.setAttribute('aria-label', 'Your answer');
+        var go = el('button', null, 'Mark my answer'), msg = el('div', 'msg'); msg.setAttribute('role', 'status');
+        card.append(ta, go, msg); box.appendChild(card);
+        go.onclick = function () {
+            go.disabled = true; msg.textContent = 'Marking...';
+            post('/api/written/' + q.id + '/mark/', { answer: ta.value }).then(function (r) {
+                go.disabled = false;
+                if (!r.ok) { msg.textContent = r.j.error || 'Something went wrong.'; return; }
+                used = limit - r.j.left_today; showLeft(); result(card, r.j);
+            }).catch(function () { go.disabled = false; msg.textContent = 'Could not reach 285IQ. Try again.'; });
+        };
+    }
+    function result(card, j) {
+        var head = card.children[0], qtext = card.children[1];
+        card.replaceChildren(head, qtext);
+        card.appendChild(el('div', 'score', j.marks_awarded + ' / ' + j.marks_available + ' marks'));
+        j.points.forEach(function (p) {
+            var d = el('div', 'pt ' + (p.met ? 'met' : 'miss'), (p.met ? 'Got it: ' : 'Missed: ') + p.point);
+            if (p.comment) d.appendChild(el('div', 'c', p.comment));
+            card.appendChild(d);
+        });
+        if (j.feedback) card.appendChild(el('div', 'fb', j.feedback));
+        if (j.model_answer) card.appendChild(el('div', 'model', 'Model answer: ' + j.model_answer));
+        var next = el('button', null, 'Next question'), dis = el('button', 'ghost', 'Ask for a re-check');
+        next.onclick = function () { idx++; show(); };
+        dis.onclick = function () { post('/api/written/dispute/' + j.id + '/').then(function () { dis.disabled = true; dis.textContent = 'Flagged for a check'; }); };
+        card.append(next, dis);
+    }
+    fetch('/api/written/', { credentials: 'include' }).then(function (r) { return r.json(); }).then(function (d) {
+        queue = d.questions || []; limit = d.limit; used = d.used; show();
+    }).catch(function () { box.replaceChildren(el('div', 'card', 'Could not load. Refresh to try again.')); });
+})();
+</script>
+</body>
+</html>

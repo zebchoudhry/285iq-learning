@@ -313,6 +313,27 @@ class QuizAttempt(models.Model):
         return f"{self.student_id} - Q{self.question_id} ({'correct' if self.is_correct else 'wrong'})"
 
 
+class MarkedAnswer(models.Model):
+    """A written answer marked point by point against a question's mark scheme."""
+    student = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='marked_answers')
+    question = models.ForeignKey(Question, on_delete=models.CASCADE, related_name='marked_answers')
+    attempt = models.OneToOneField(QuizAttempt, on_delete=models.SET_NULL, null=True, blank=True, related_name='marked_answer')
+    answer_text = models.TextField()
+    marks_awarded = models.PositiveSmallIntegerField()
+    marks_available = models.PositiveSmallIntegerField()
+    points = models.JSONField(default=list)  # [{"point": str, "met": bool, "comment": str}]
+    feedback = models.TextField(blank=True)
+    model_name = models.CharField(max_length=80, blank=True)
+    disputed = models.BooleanField(default=False, help_text='The student asked for a human to check this mark')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.student_id} Q{self.question_id} {self.marks_awarded}/{self.marks_available}"
+
+
 class StudentGymState(models.Model):
     """Hysteresis state for gym mode per student/topic."""
     student = models.ForeignKey(
