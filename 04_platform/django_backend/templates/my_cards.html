@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My flashcards - 285IQ</title>
+    <link rel="stylesheet" href="/static/learning/app_theme.css">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #020817; min-height: 100vh; padding: 20px; color: #e5e7eb; }
+        .wrap { max-width: 720px; margin: 0 auto; }
+        a { color: #7dd3fc; font-weight: 700; text-decoration: none; }
+        h1 { font-size: 26px; color: #fff; margin: 16px 0 6px; }
+        .sub { color: #c7d2fe; margin-bottom: 18px; line-height: 1.5; }
+        .card { background: rgba(15,23,42,0.7); border: 1px solid rgba(199,210,254,0.25); border-radius: 14px; padding: 18px; margin-bottom: 16px; }
+        label { display: block; font-size: 13px; color: #cbd5e1; margin: 10px 0 4px; }
+        select, textarea { width: 100%; font: inherit; padding: 10px 12px; border-radius: 10px; border: 1px solid #334155; background: #111827; color: #f1f5f9; }
+        textarea { min-height: 70px; resize: vertical; }
+        .count { font-size: 12px; color: #94a3b8; text-align: right; }
+        button { font: inherit; font-weight: 700; padding: 10px 16px; border-radius: 10px; border: 0; cursor: pointer; background: #22d3ee; color: #0f172a; margin-top: 12px; }
+        button.ghost { background: transparent; color: #fca5a5; border: 1px solid #7f1d1d; margin: 0 0 0 8px; padding: 4px 10px; font-size: 13px; }
+        .msg { margin-top: 10px; font-size: 14px; color: #fca5a5; min-height: 18px; }
+        .row { padding: 12px 0; border-top: 1px solid #1e293b; }
+        .row .meta { font-size: 12px; color: #94a3b8; }
+        .row .f { font-weight: 700; color: #fff; margin: 4px 0 2px; white-space: pre-wrap; }
+        .row .b { color: #cbd5e1; white-space: pre-wrap; }
+        .empty { color: #94a3b8; padding: 10px 0; }
+    </style>
+</head>
+<body class="iq-app">
+<div class="wrap">
+    <a href="/flashcards/">&larr; Flashcards</a>
+    <h1>My flashcards</h1>
+    <p class="sub">Write cards in your own words. They are private to you and come back on the same spaced schedule as the course cards, just before you would forget them. Tip: one fact per card, and ask a question on the front.</p>
+
+    <div class="card">
+        <label for="topic">Topic</label>
+        <select id="topic"></select>
+        <label for="front">Front (the question)</label>
+        <textarea id="front" maxlength="300"></textarea>
+        <div class="count"><span id="fc">0</span> / 300</div>
+        <label for="back">Back (the answer)</label>
+        <textarea id="back" maxlength="600"></textarea>
+        <div class="count"><span id="bc">0</span> / 600</div>
+        <button type="button" id="save">Add card</button>
+        <div class="msg" id="msg" role="status"></div>
+    </div>
+
+    <div class="card">
+        <strong id="title">Your cards</strong>
+        <div id="list"><div class="empty">Loading...</div></div>
+    </div>
+</div>
+<script>
+(function () {
+    function cookie(n) { var m = document.cookie.match('(^|;)\\s*' + n + '=([^;]+)'); return m ? decodeURIComponent(m[2]) : ''; }
+    function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+    var topicSel = document.getElementById('topic'), front = document.getElementById('front'), back = document.getElementById('back');
+    var msg = document.getElementById('msg'), list = document.getElementById('list');
+    function api(method, url, body) {
+        return fetch(url, { method: method, credentials: 'include', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': cookie('csrftoken') }, body: body ? JSON.stringify(body) : undefined })
+            .then(function (r) { return r.status === 204 ? {} : r.json().then(function (j) { j._status = r.status; return j; }); });
+    }
+    front.oninput = function () { document.getElementById('fc').textContent = front.value.length; };
+    back.oninput = function () { document.getElementById('bc').textContent = back.value.length; };
+
+    function render(cards, max) {
+        document.getElementById('title').textContent = 'Your cards (' + cards.length + ' of ' + max + ')';
+        list.replaceChildren();
+        if (!cards.length) { list.appendChild(el('div', 'empty', 'No cards yet. Add your first one above.')); return; }
+        cards.forEach(function (c) {
+            var row = el('div', 'row');
+            var meta = el('div', 'meta', c.subject + ' / ' + c.topic);
+            var del = el('button', 'ghost', 'Delete'); del.type = 'button';
+            del.onclick = function () { if (confirm('Delete this card?')) api('DELETE', '/api/flashcards/mine/' + c.id + '/').then(load); };
+            meta.appendChild(del);
+            row.append(meta, el('div', 'f', c.front), el('div', 'b', c.back));
+            list.appendChild(row);
+        });
+    }
+    function load() {
+        api('GET', '/api/flashcards/mine/').then(function (d) {
+            if (!topicSel.options.length) {
+                (d.topics || []).forEach(function (t) { var o = el('option', null, t.subject + ': ' + t.name); o.value = t.id; topicSel.appendChild(o); });
+            }
+            render(d.cards || [], d.max);
+        });
+    }
+    document.getElementById('save').onclick = function () {
+        msg.textContent = '';
+        api('POST', '/api/flashcards/mine/', { topic_id: topicSel.value, front: front.value, back: back.value }).then(function (r) {
+            if (r._status === 201) { front.value = ''; back.value = ''; front.oninput(); back.oninput(); front.focus(); load(); }
+            else msg.textContent = r.error || 'Could not save that card.';
+        });
+    };
+    load();
+})();
+</script>
+</body>
+</html>

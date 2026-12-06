@@ -115,6 +115,10 @@ class Lesson(models.Model):
 class Flashcard(models.Model):
     """Flashcard for a topic - front/back for revision."""
     topic = models.ForeignKey(Topic, on_delete=models.CASCADE, related_name='flashcards')
+    # null = shared card from the course; set = a student's own private card (never shown to anyone else)
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.CASCADE, related_name='own_flashcards'
+    )
     front = models.TextField()
     back = models.TextField()
     order = models.PositiveIntegerField(default=0)

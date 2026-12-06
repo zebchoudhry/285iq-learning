@@ -1032,10 +1032,9 @@ def get_topic_lessons(request, topic_id):
 @permission_classes([IsAuthenticated])
 def flashcard_decks(request):
     """List topics that have flashcards, with counts."""
-    topics = Topic.objects.filter(
-        flashcards__is_active=True
-    ).annotate(
-        card_count=Count('flashcards', filter=Q(flashcards__is_active=True))
+    mine = Q(flashcards__is_active=True) & (Q(flashcards__owner__isnull=True) | Q(flashcards__owner=request.user))
+    topics = Topic.objects.annotate(
+        card_count=Count('flashcards', filter=mine)
     ).filter(card_count__gt=0).order_by('subject', 'order').select_related('subject')
     data = [
         {
@@ -1057,7 +1056,8 @@ def flashcard_list(request, topic_id):
         topic = Topic.objects.get(id=topic_id)
     except Topic.DoesNotExist:
         return Response({'error': 'Topic not found'}, status=404)
-    cards = Flashcard.objects.filter(topic=topic, is_active=True).order_by('order')
+    cards = Flashcard.objects.filter(topic=topic, is_active=True).filter(
+        Q(owner__isnull=True) | Q(owner=request.user)).order_by('order')
     serializer = FlashcardSerializer(cards, many=True)
     return Response({
         'topic_id': topic.id,
@@ -1079,7 +1079,8 @@ def flashcards_due(request, topic_id):
         return Response({'error': 'Topic not found'}, status=404)
 
     today = timezone.now().date()
-    cards = Flashcard.objects.filter(topic=topic, is_active=True).order_by('order')
+    cards = Flashcard.objects.filter(topic=topic, is_active=True).filter(
+        Q(owner__isnull=True) | Q(owner=request.user)).order_by('order')
     due_payload = []
     for c in cards:
         prog, _ = StudentFlashcardProgress.objects.get_or_create(
@@ -1143,7 +1144,7 @@ def flashcard_review(request):
             status=400,
         )
     try:
-        card = Flashcard.objects.get(id=int(fid), is_active=True)
+        card = Flashcard.objects.filter(Q(owner__isnull=True) | Q(owner=request.user)).get(id=int(fid), is_active=True)
     except (Flashcard.DoesNotExist, ValueError, TypeError):
         return Response({'error': 'Flashcard not found'}, status=404)
 
