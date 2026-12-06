@@ -9,6 +9,7 @@ To add one: add an entry to MICRO keyed by (subject name, exact lesson title). S
   explore  {"title", "intro", "diagram": key from games.DIAGRAMS, "parts": {part name: what it does}}
            (part names must be names of that diagram's zones, so the picture and the quiz game agree)
   compare  {"title", "head": [column titles], "rows": [[...]], "tip"}
+  worked   {"title", "problem", "lines": [{"do", "why"}], "answer"}  (revealed one line at a time)
   check    {"title", "count": number of questions to ask}
 
 Nothing here touches the database, so a mistake in this file cannot damage live data.
@@ -87,6 +88,11 @@ MICRO = {
         "after": {"game": "label-the-cell", "game_title": "Label the Cell"},
     },
 }
+
+
+from . import micro_lessons_biology  # noqa: E402  (one module per subject keeps each file reviewable)
+
+MICRO.update(micro_lessons_biology.MICRO)
 
 
 def _key(lesson):
