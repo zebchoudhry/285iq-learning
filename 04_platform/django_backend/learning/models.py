@@ -202,6 +202,10 @@ class Question(models.Model):
     # "AQA June 2024 Paper 1 Q7", "Edexcel Nov 2023 Paper 3 Q12"
     
     is_active = models.BooleanField(default=True)
+    written_live = models.BooleanField(
+        default=False,
+        help_text='Shown on the written-answers page. Written questions stay is_active=False so quizzes and papers never serve them.',
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     
     class Meta:

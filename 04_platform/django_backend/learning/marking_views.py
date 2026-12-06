@@ -10,7 +10,7 @@ from .services import ai_marking
 
 
 def _markable():
-    qs = Question.objects.filter(is_active=True, marks_available__gte=2, lesson__is_active=True).exclude(marking_scheme="")
+    qs = Question.objects.filter(written_live=True, question_type="extended", marks_available__gte=2, lesson__is_active=True).exclude(marking_scheme="")
     return qs.select_related("lesson__topic__subject")
 
 
