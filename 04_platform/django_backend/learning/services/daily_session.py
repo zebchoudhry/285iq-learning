@@ -5,7 +5,7 @@ where to begin.
 The mix, in priority order:
   1. questions they got wrong that are due back (mistake bank)
   2. flashcards due today (spaced repetition)
-  3. fresh questions from their weakest topic, or a topic they have not tried yet
+  3. fresh questions from their weakest topic, weakest lessons first, or a topic not tried yet
 
 It reads existing data only. Answers go through the normal attempt and flashcard-review
 endpoints, so XP, mistakes and card scheduling all work as they do everywhere else.
@@ -24,6 +24,7 @@ from learning.models import (
     StudentFlashcardProgress,
     Topic,
 )
+from learning.services.confidence import SECURE, WEAK, lesson_confidence
 from learning.services.topic_mastery import topic_mastery
 from learning.serializers import QuestionForQuizSerializer
 
@@ -177,10 +178,15 @@ def _fresh_questions(student, topic: Topic, exclude: Set[int], count: int) -> Li
     base = Question.objects.filter(
         lesson__topic=topic, lesson__is_active=True, is_active=True, is_shared=True
     ).exclude(id__in=exclude).select_related("lesson__topic__subject")
-    ids = list(base.values_list("id", flat=True))
+    rows = list(base.values_list("id", "lesson_id"))
+    conf = lesson_confidence(student, {lesson_id for _, lesson_id in rows})
+    # weakest lessons first, secure lessons last; within a lesson unseen questions first
+    rank = {WEAK: 0, "building": 1, "untried": 1, SECURE: 2}
+    ids = [i for i, _ in rows]
+    lesson_of = dict(rows)
     rng = random.Random(f"{student.pk}-{topic.pk}-{timezone.now().date().isoformat()}")
     rng.shuffle(ids)
-    ids.sort(key=lambda i: i in answered)  # stable: unseen questions first
+    ids.sort(key=lambda i: (rank[conf[lesson_of[i]]["status"]], i in answered))
     picked = ids[:count]
     by_id = {q.id: q for q in base.filter(id__in=picked)}
     return [by_id[i] for i in picked if i in by_id]
@@ -215,7 +221,11 @@ def _gym_questions(student, topic: Topic, exclude: Set[int], count: int):
         id__in=ids, is_active=True, is_shared=True, lesson__is_active=True
     ).select_related("lesson__topic__subject")
     by_id = {q.id: q for q in base}
-    return [by_id[i] for i in ids if i in by_id][:count], mode
+    picked = [by_id[i] for i in ids if i in by_id]
+    conf = lesson_confidence(student, {q.lesson_id for q in picked})
+    rank = {WEAK: 0, "building": 1, "untried": 1, SECURE: 2}
+    picked.sort(key=lambda q: rank[conf[q.lesson_id]["status"]])  # stable: gym order kept within a lesson status
+    return picked[:count], mode
 
 
 def build_daily_session(student, size: int = DEFAULT_SIZE) -> Dict[str, Any]:

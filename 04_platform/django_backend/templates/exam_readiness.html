@@ -109,7 +109,7 @@
         <div class="back"><a href="/">&larr; Dashboard</a></div>
         <div class="hero">
             <h1>Exam Readiness</h1>
-            <p class="subtitle">This monitors whether each subject is ready for timed exam simulation. Exam Arena unlocks when coverage, recent accuracy, mistake recovery, mock performance, and consistency are strong enough.</p>
+            <p class="subtitle">This monitors whether each subject is ready for timed exam simulation. Timed exam papers unlock once 70% of a subject's lessons are secure (85%+ on answers spread over at least two days) and recent accuracy is 70%+.</p>
         </div>
         <div id="readiness-grid" class="grid">
             <div class="empty">Loading readiness...</div>
@@ -150,7 +150,7 @@
                     (item.exam_arena_unlocked ? 'Timed past-paper exams are unlocked.' : 'Complete the requirements below to unlock Exam Arena.') + '</div>' +
                 '</div>' +
                 '<div class="metrics">' +
-                    metric('Coverage', (metrics.coverage_score || 0) + '%') +
+                    metric('Lessons secure', (metrics.lessons_secure || 0) + ' / ' + (metrics.lessons_total || 0)) +
                     metric('Accuracy', (metrics.recent_accuracy || 0) + '%') +
                     metric('Mistakes Active', metrics.active_mistakes || 0) +
                     metric('Mock Score', (metrics.latest_mock_score || 0) + '%') +

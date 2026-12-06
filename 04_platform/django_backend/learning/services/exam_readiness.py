@@ -1,19 +1,23 @@
+import math
 from datetime import timedelta
 
 from django.db.models import Count
 from django.utils import timezone
 
 from dashboard.models import MockExamAttempt
+from learning.services.confidence import subject_confidence
 from learning.models import (
-    Lesson,
     MistakeBankItem,
     QuizAttempt,
     StudentExamSettings,
-    StudentProgress,
     StudentSkillState,
     Subject,
     Topic,
 )
+
+
+EXAM_SECURE_SHARE = 0.70  # share of lessons that must be secure before timed papers open
+MAX_OPEN_MISTAKES = 3     # a few open mistakes do not block timed papers
 
 
 def _clamp(value, low=0, high=100):
@@ -51,12 +55,6 @@ def build_subject_exam_readiness(student, subject):
     week_ago = now - timedelta(days=7)
     month_ago = now - timedelta(days=30)
 
-    total_lessons = Lesson.objects.filter(topic__subject=subject, is_active=True).count()
-    completed_lessons = StudentProgress.objects.filter(
-        student=student,
-        lesson__topic__subject=subject,
-        is_completed=True,
-    ).count()
     attempted_topics = (
         QuizAttempt.objects.filter(student=student, question__lesson__topic__subject=subject)
         .values("question__lesson__topic_id")
@@ -65,7 +63,9 @@ def build_subject_exam_readiness(student, subject):
     )
     total_topics = Topic.objects.filter(subject=subject, is_active=True).count()
 
-    lesson_coverage = (100.0 * completed_lessons / total_lessons) if total_lessons else 0.0
+    conf = subject_confidence(student, subject)
+    # Reading a lesson does not count; being secure on it does (one shared confidence bar).
+    lesson_coverage = 100.0 * conf["secure_share"]
     topic_coverage = (100.0 * attempted_topics / total_topics) if total_topics else 0.0
     coverage_score = (lesson_coverage * 0.6) + (topic_coverage * 0.4)
 
@@ -128,35 +128,38 @@ def build_subject_exam_readiness(student, subject):
     )
 
     unlock_requirements = []
-    if coverage_score < 70:
-        needed_topics = max(1, int(round(max(0, total_topics - attempted_topics))))
-        unlock_requirements.append(f"Cover more of the specification: attempt practice across {needed_topics} more topic(s).")
+    secure_needed = max(0, math.ceil(EXAM_SECURE_SHARE * conf["total"]) - conf["secure"])
+    if secure_needed:
+        unlock_requirements.append(f"Get {secure_needed} more lesson(s) to secure (85%+ over several days).")
+    for w in conf["weak_lessons"][:2]:
+        unlock_requirements.append(f"Fix weak area: {w['title']} ({w['topic']}).")
     if recent_count < 20:
         unlock_requirements.append(f"Complete {20 - recent_count} more recent practice question(s) in this subject.")
     elif recent_accuracy < 70:
         unlock_requirements.append("Reach 70%+ recent accuracy in mixed practice.")
-    if active_mistakes > 0:
-        unlock_requirements.append(f"Clear or master {active_mistakes} active mistake-bank item(s).")
-    if mock_score < 60:
-        unlock_requirements.append("Complete at least one timed mock-style paper at 60%+.")
-    if sessions_7d < 2:
-        unlock_requirements.append("Complete 2 focused study sessions this week.")
+    if active_mistakes > MAX_OPEN_MISTAKES:
+        unlock_requirements.append(f"Clear {active_mistakes - MAX_OPEN_MISTAKES} more mistake-bank item(s).")
 
-    if not unlock_requirements and readiness_score < 85:
-        unlock_requirements.append("Complete one more mixed practice session to confirm readiness.")
+    # Timed papers are the proof step, so they are never a requirement for unlocking them.
+    exam_unlocked = not unlock_requirements and conf["secure_share"] >= EXAM_SECURE_SHARE
+    status = "exam_ready" if exam_unlocked else (status if status != "exam_ready" else "almost_ready")
 
     return {
         "subject_id": subject.id,
         "subject_name": subject.display_name,
         "score": readiness_score,
         "status": status,
-        "exam_arena_unlocked": status == "exam_ready",
+        "exam_arena_unlocked": exam_unlocked,
         "target_grade": target_grade,
         "predicted_grade": predicted_grade,
         "metrics": {
             "coverage_score": _clamp(coverage_score),
             "lesson_coverage": _clamp(lesson_coverage),
             "topic_coverage": _clamp(topic_coverage),
+            "lessons_total": conf["total"],
+            "lessons_secure": conf["secure"],
+            "lessons_weak": conf["weak"],
+            "weak_lessons": conf["weak_lessons"],
             "recent_accuracy": _clamp(recent_accuracy),
             "recent_attempts": recent_count,
             "weak_recovery_score": _clamp(weak_recovery_score),
@@ -167,7 +170,7 @@ def build_subject_exam_readiness(student, subject):
             "consistency_score": _clamp(consistency_score),
         },
         "unlock_requirements": unlock_requirements[:5],
-        "recommended_next_url": f"/practice/{subject.id}/" if status != "exam_ready" else "/mock-tests/",
+        "recommended_next_url": "/mock-tests/" if exam_unlocked else "/today/",
     }
 
 

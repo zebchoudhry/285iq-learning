@@ -8,12 +8,13 @@ improves: a topic stops being treated as weak once they answer it well, not befo
 from typing import Dict, Iterable, Optional
 
 from learning.models import QuizAttempt, Topic
+from learning.services.confidence import CONFIDENT_BAR
 from users.models import StudentTopicPerformance
 
 RECENT_WINDOW = 10
 MIN_ATTEMPTS = 3          # below this we do not judge a topic
 GRADUATE_ATTEMPTS = 8     # answers needed before a topic can graduate
-GRADUATE_ACCURACY = 0.80  # recent accuracy needed to graduate
+GRADUATE_ACCURACY = CONFIDENT_BAR  # same bar as lesson confidence
 
 
 def topic_mastery(student, topic_ids: Optional[Iterable[int]] = None) -> Dict[int, Dict]:
