@@ -125,11 +125,19 @@
             function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
             function link(cls, text, href) { var a = el('a', cls, text); a.href = href; return a; }
             var subjBox = document.getElementById('tt-subjects'), dayBox = document.getElementById('tt-days');
-            fetch('/api/timetable/', { credentials: 'include' }).then(function (r) { return r.json(); }).then(function (d) {
+            Promise.all(['/api/timetable/', '/api/predicted-grades/'].map(function (u) { return fetch(u, { credentials: 'include' }).then(function (r) { return r.json(); }); })).then(function (res) {
+                var d = res[0], pg = {};
+                (res[1].subjects || []).forEach(function (g) { pg[g.subject_id] = g; });
                 subjBox.replaceChildren();
                 (d.subjects || []).forEach(function (s) {
                     var row = el('div', 'tt-sub');
                     row.appendChild(el('div', 'exam-subject', s.subject + (s.exam_date ? ' (exam ' + s.exam_date + ')' : '')));
+                    var g = pg[s.subject_id];
+                    if (g && g.enough_data) {
+                        var range = g.grade_low === g.grade_high ? 'Grade ' + g.grade : 'Grade ' + g.grade + ' (likely ' + g.grade_low + ' to ' + g.grade_high + ')';
+                        var line = 'Predicted: ' + range + '. ' + (g.to_next_grade ? 'About ' + Math.max(Math.round(g.to_next_grade.percent_points), 1) + ' more marks in every 100 for a ' + g.to_next_grade.grade + '. ' : '') + 'An estimate from your answers, not a promise.';
+                        row.appendChild(el('div', 'tt-meta', line));
+                    }
                     if (!s.baseline_done) {
                         row.appendChild(el('div', 'tt-meta', 'Take the baseline check first (' + s.baseline_answered + ' of ' + s.lessons + ' lessons answered). It is about one question per lesson, and the timetable is built from it.'));
                         row.appendChild(link('tt-btn', 'Start baseline check', '/today/?baseline=' + s.subject_id));
