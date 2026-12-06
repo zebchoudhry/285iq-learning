@@ -61,6 +61,7 @@ def test_mastery_untried_is_none(world):
 def test_mastery_uses_only_recent_answers_so_it_recovers(world):
     u, qs = world["user"], world["weak_qs"]
     answer(u, qs[:10], [False] * 10)           # early struggle
+    QuizAttempt.objects.update(attempted_at=timezone.now() - timedelta(hours=1))  # no same-tick ties
     answer(u, qs[:10], [True] * 10)            # then improvement (newer rows)
     m = topic_mastery(u, [world["weak"].id])[world["weak"].id]
     assert m["accuracy"] == 1.0 and m["graduated"] is True
