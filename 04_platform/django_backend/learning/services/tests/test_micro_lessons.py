@@ -322,8 +322,8 @@ def test_every_diagram_builds_valid_svg_with_one_group_per_stage_and_nothing_exe
     import xml.etree.ElementTree as ET
     from learning import lesson_diagrams
 
-    assert len(lesson_diagrams.STEPS) >= 13
-    for key, step in lesson_diagrams.STEPS.items():
+    assert len(micro_lessons.DIAGRAMS) >= 27
+    for key, step in micro_lessons.DIAGRAMS.items():
         svg = lesson_diagrams.compose(step["stages"], step["alt"])
         root = ET.fromstring(svg)  # well-formed XML
         groups = [g for g in root if g.get("class") == "st"]
@@ -354,3 +354,86 @@ def test_the_page_script_handles_diagram_steps():
     from django.conf import settings
     html = (Path(settings.BASE_DIR) / "templates" / "micro_lesson.html").read_text(encoding="utf-8")
     assert "diagram: diagram" in html and "function diagram(s)" in html
+
+
+# ---- Physics and Maths: answers checked by computer ---------------------------------------
+def _pm(subject, title):
+    return micro_lessons.MICRO[(subject, title)]
+
+
+def _answers(subject, title):
+    return [s["answer"] for s in _pm(subject, title)["steps"] if s["type"] == "worked"]
+
+
+def test_every_physics_and_maths_topic_has_exactly_one_micro_lesson_with_the_live_title():
+    # titles and topics as they are in the live database (checked against production)
+    physics = {"1.1 - Energy Stores & Systems": "Energy", "2.2 - V = IR Equation & I-V Graphs": "Electricity", "3.1 - Particle Model & States of Matter": "Particle Model",
+               "4.3 - Alpha, Beta & Gamma Radiation": "Atomic Structure", "5.17 - Newton's 1st & 2nd Laws": "Forces", "6.1 - Longitudinal & Transverse Waves": "Waves", "7.1 - Magnets": "Magnetism & Electromagnetism"}
+    maths = {"1.7 - Fractions - Introduction & how to Simplify": "Numbers", "2.10 - Expanding Double Brackets": "Algebra", "3.1 - What is 'y = mx + c'": "Graphs",
+             "4.6 - Proportional Division": "Ratio, Proportion & Rates of Changes", "5.14 - Circles - Area & Circumference": "Geometry & Measures",
+             "6.3 - SOH CAH TOA - Sin, Cos & Tan": "Pythagoras & Trigonometry", "7.5 - Tree Diagrams": "Probability & Statistics"}
+    for subject, expected in (("physics", physics), ("mathematics", maths)):
+        assert {k[1] for k in micro_lessons.MICRO if k[0] == subject} == set(expected)
+        assert len(set(expected.values())) == 7
+    from learning import book_reference
+    assert all((s, t) in book_reference.SECTIONS for s, d in (("physics", physics), ("mathematics", maths)) for t in d.values())
+
+
+def test_physics_worked_answers_are_correct():
+    assert _answers("physics", "2.2 - V = IR Equation & I-V Graphs") == [f"{12 / 4:g} A"]
+    assert _answers("physics", "5.17 - Newton's 1st & 2nd Laws") == [f"{(5000 - 1400) / 1200:g} m/s²"]
+    assert _answers("physics", "6.1 - Longitudinal & Transverse Waves") == [f"{2 * 1.5:g} m/s"]
+
+
+def test_the_physics_diagrams_use_the_same_numbers_as_the_lessons():
+    d = micro_lessons.DIAGRAMS
+    car = " ".join(st["say"] for st in d[("physics", "5.17 - Newton's 1st & 2nd Laws")]["stages"])
+    assert "3600" in car and "3 m/s²" in car
+    circuit = " ".join(st["say"] for st in d[("physics", "2.2 - V = IR Equation & I-V Graphs")]["stages"])
+    assert "12 ÷ 4 = 3 A" in circuit
+
+
+def test_maths_worked_answers_are_correct():
+    from fractions import Fraction
+    from math import gcd, pi, sin, radians
+    assert gcd(18, 24) == 6 and Fraction(18, 24) == Fraction(3, 4) and _answers("mathematics", "1.7 - Fractions - Introduction & how to Simplify") == ["3/4"]
+    for num, den, divisor, simple in [(4, 10, 2, "2/5"), (12, 18, 6, "2/3"), (18, 24, 6, "3/4"), (7, 21, 7, "1/3")]:
+        assert gcd(num, den) == divisor and f"{num // divisor}/{den // divisor}" == simple
+    rows = next(s for s in _pm("mathematics", "1.7 - Fractions - Introduction & how to Simplify")["steps"] if s["type"] == "compare")["rows"]
+    assert [(r[0], r[1], r[2]) for r in rows] == [("4/10", "2", "2/5"), ("12/18", "6", "2/3"), ("18/24", "6", "3/4"), ("7/21", "7", "1/3")]
+    for x in (-3, 0, 1, 2.5, 10):  # (x + 3)(x + 5) = x² + 8x + 15
+        assert (x + 3) * (x + 5) == x * x + 8 * x + 15
+    assert _answers("mathematics", "2.10 - Expanding Double Brackets") == ["x² + 8x + 15"]
+    assert _answers("mathematics", "3.1 - What is 'y = mx + c'") == ["y = 3x − 2"]
+    total, parts = 60, (2, 3)
+    one = total / sum(parts)
+    assert [p * one for p in parts] == [24, 36] and sum(p * one for p in parts) == total
+    assert _answers("mathematics", "4.6 - Proportional Division") == ["Asha £24 and Ben £36"]
+    assert (f"{2 * pi * 5:.1f}", f"{pi * 25:.1f}") == ("31.4", "78.5")
+    assert _answers("mathematics", "5.14 - Circles - Area & Circumference") == ["C = 31.4 cm and A = 78.5 cm²"]
+    assert abs(10 * sin(radians(30)) - 5) < 1e-9 and _answers("mathematics", "6.3 - SOH CAH TOA - Sin, Cos & Tan") == ["5 cm"]
+
+
+def test_the_tree_diagram_probabilities_add_up():
+    from fractions import Fraction as F
+    red, blue = F(3, 5), F(2, 5)
+    outcomes = {"RR": red * red, "RB": red * blue, "BR": blue * red, "BB": blue * blue}
+    assert outcomes["RR"] == F(9, 25) and outcomes["RB"] + outcomes["BR"] == F(12, 25) and sum(outcomes.values()) == 1
+    assert _answers("mathematics", "7.5 - Tree Diagrams") == ["P(two red) = 9/25 and P(one of each) = 12/25"]
+
+
+def test_the_check_step_can_ask_typed_answers():
+    from pathlib import Path
+    from django.conf import settings
+    html = (Path(settings.BASE_DIR) / "templates" / "micro_lesson.html").read_text(encoding="utf-8")
+    assert "q.question_type !== 'multiple_choice'" in html and "answer: v" in html and "id=\"ans\"" in html
+
+
+def test_a_typed_answer_is_graded_through_the_normal_attempt_api(world):
+    from learning.models import Question
+    q = Question.objects.create(lesson=world["lesson"], question_text="12 V across 4 ohm. Current in amps?", correct_answer="3",
+                                question_type="short_answer", explanation="I = V ÷ R.")
+    r = world["client"].post("/api/attempts/", {"question_id": q.id, "answer": "3", "time_spent_ms": 900}, content_type="application/json")
+    assert r.status_code == 200 and r.json()["is_correct"] is True
+    r = world["client"].post("/api/attempts/", {"question_id": q.id, "answer": "7", "time_spent_ms": 900}, content_type="application/json")
+    assert r.json()["is_correct"] is False and r.json()["correct_answer"] == "3"
