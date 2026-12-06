@@ -866,6 +866,16 @@
                         <span class="lesson-meta-pill pill-duration" id="lessonDurationPill">30 min</span>
                         <a class="lesson-meta-pill" id="microLink" href="#" hidden style="background:#fbbf24;color:#1c1400;text-decoration:none;font-weight:700">⚡ Quick lesson, 2 min</a>
                     </div>
+                    <div id="bookBox" style="margin-top:10px;background:rgba(34,211,238,.07);border:1px solid rgba(34,211,238,.25);border-radius:12px;padding:10px 14px">
+                        <div id="specLine" style="font-size:14px;margin-bottom:6px"></div>
+                        <form id="bookForm" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+                            <input id="bookTitle" list="bookList" maxlength="80" placeholder="My book, e.g. CGP Chemistry" aria-label="Name of the book you use" style="flex:2 1 170px;min-height:38px;padding:6px 10px;border-radius:8px;border:1px solid #334155;background:#0b1220;color:inherit">
+                            <datalist id="bookList"></datalist>
+                            <input id="bookPages" maxlength="40" placeholder="Pages, e.g. 45-47" aria-label="Pages in your book" style="flex:1 1 110px;min-height:38px;padding:6px 10px;border-radius:8px;border:1px solid #334155;background:#0b1220;color:inherit">
+                            <button type="submit" style="min-height:38px;padding:6px 14px;border-radius:8px;border:0;background:#22d3ee;color:#02121a;font-weight:700;cursor:pointer">Save</button>
+                            <span id="bookMsg" aria-live="polite" style="font-size:13px;opacity:.8"></span>
+                        </form>
+                    </div>
                 </div>
 
                 <div class="step-card concepts-card explanation-card">
@@ -1158,6 +1168,35 @@
         /* ────────────────────────────────
            OPEN LESSON
         ──────────────────────────────── */
+        /* Where this lesson is in the student's own book. The spec line is ours; the book and pages are theirs. */
+        async function loadBookBox(lessonId, spec) {
+            const line = document.getElementById('specLine'), msg = document.getElementById('bookMsg');
+            line.textContent = spec ? '📖 ' + spec.text : '📖 Find this topic in your own book and note the pages below.';
+            msg.textContent = '';
+            document.getElementById('bookTitle').value = ''; document.getElementById('bookPages').value = '';
+            const show = (d) => {
+                document.getElementById('bookTitle').value = d.book || ''; document.getElementById('bookPages').value = d.pages || '';
+                const list = document.getElementById('bookList'); list.innerHTML = '';
+                (d.my_books || []).forEach(b => { const o = document.createElement('option'); o.value = b; list.appendChild(o); });
+            };
+            try {
+                const r = await fetch(`/api/lesson/${lessonId}/book-note/`, { credentials: 'include' });
+                if (r.ok) show(await r.json());
+            } catch (e) { /* the note is optional; the lesson still works */ }
+            document.getElementById('bookForm').onsubmit = async (ev) => {
+                ev.preventDefault();
+                const csrf = (document.cookie.match(/csrftoken=([^;]+)/) || [])[1] || '';
+                try {
+                    const r = await fetch(`/api/lesson/${lessonId}/book-note/`, {
+                        method: 'PUT', credentials: 'include', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+                        body: JSON.stringify({ book: document.getElementById('bookTitle').value, pages: document.getElementById('bookPages').value }),
+                    });
+                    const d = await r.json();
+                    if (r.ok) { show(d); msg.textContent = (d.book || d.pages) ? 'Saved' : 'Cleared'; } else { msg.textContent = d.error || 'Could not save'; }
+                } catch (e) { msg.textContent = 'Could not save'; }
+            };
+        }
+
         async function openLesson(lessonId, topicName) {
             currentLessonId = lessonId;
             window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1186,6 +1225,7 @@
                 document.getElementById('lessonDurationPill').textContent = `${data.estimated_duration || 30} min`;
                 const microLink = document.getElementById('microLink');
                 microLink.hidden = !data.micro_url; if (data.micro_url) microLink.href = data.micro_url;
+                loadBookBox(lessonId, data.spec_ref);
 
                 // 1. Infographic
                 const infEl = document.getElementById('infographicContent');

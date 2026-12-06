@@ -6,6 +6,7 @@ from . import boss_views
 from . import game_views
 from . import session_views
 from . import micro_views
+from . import book_views
 
 # Create router for ViewSets
 router = DefaultRouter()
@@ -31,6 +32,7 @@ urlpatterns = [
     path('lesson/<int:lesson_id>/complete/', views.lesson_complete, name='lesson-complete'),
     path('lesson/<int:lesson_id>/questions/', views.lesson_questions, name='lesson-questions'),
     path('lesson/<int:lesson_id>/micro/', micro_views.micro_lesson_api, name='lesson-micro'),
+    path('lesson/<int:lesson_id>/book-note/', book_views.book_note, name='lesson-book-note'),
     path('subject-progress/', views.subject_progress, name='subject-progress'),
     path('weak-areas/', views.weak_areas, name='weak-areas'),
     path('mistake-bank/', views.mistake_bank, name='mistake-bank'),

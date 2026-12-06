@@ -831,3 +831,15 @@ class ReadinessSnapshot(models.Model):
 
     def __str__(self):
         return f"{self.student_id} {self.subject_id} {self.taken_on}: {self.score}"
+
+
+class LessonBookNote(models.Model):
+    """Where a student's own textbook covers a lesson: the book's name and the pages. Their words, not ours."""
+    student = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='book_notes')
+    lesson = models.ForeignKey(Lesson, on_delete=models.CASCADE, related_name='book_notes')
+    book = models.CharField(max_length=80, blank=True)
+    pages = models.CharField(max_length=40, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = ('student', 'lesson')
