@@ -3,11 +3,12 @@ from django.core.management.base import BaseCommand, CommandError
 
 from learning.data.written_biology import Q as BIOLOGY
 from learning.data.written_chemistry import Q as CHEMISTRY
+from learning.data.written_maths import Q as MATHS
 from learning.data.written_physics import Q as PHYSICS
 from learning.models import Lesson, Question
 
-SOURCE = "285IQ original (AQA 8461 style)"
-SETS = {"biology": BIOLOGY, "chemistry": CHEMISTRY, "physics": PHYSICS}
+SOURCE = "285IQ original (GCSE, AQA style)"
+SETS = {"biology": BIOLOGY, "chemistry": CHEMISTRY, "mathematics": MATHS, "physics": PHYSICS}
 
 
 class Command(BaseCommand):

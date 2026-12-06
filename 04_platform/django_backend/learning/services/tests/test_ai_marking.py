@@ -108,7 +108,7 @@ def test_import_command_hides_questions_until_published(world):
     lesson.save()
     subject = lesson.topic.subject
     call_command("import_written_questions")
-    qs = Question.objects.filter(source="285IQ original (AQA 8461 style)")
+    qs = Question.objects.filter(source="285IQ original (GCSE, AQA style)")
     assert qs.exists() and not qs.filter(is_active=True).exists() and not qs.filter(written_live=True).exists()
     call_command("import_written_questions")  # idempotent
     assert qs.count() == len([r for r in Q if r[0] == "4.1"])
@@ -116,14 +116,27 @@ def test_import_command_hides_questions_until_published(world):
     call_command("import_written_questions", publish=True)
     ids = [x["id"] for x in c.get("/api/written/").json()["questions"]]
     assert qs.first().id in ids
-    assert not Question.objects.filter(is_active=True, source="285IQ original (AQA 8461 style)").exists()  # quizzes never see them
+    assert not Question.objects.filter(is_active=True, source="285IQ original (GCSE, AQA style)").exists()  # quizzes never see them
 
 
 def test_every_question_has_enough_mark_points():
-    from learning.data import written_biology, written_chemistry, written_physics
-    for module in (written_biology, written_chemistry, written_physics):
+    from learning.data import written_biology, written_chemistry, written_maths, written_physics
+    for module in (written_biology, written_chemistry, written_maths, written_physics):
         seen = set()
         for number, difficulty, marks, text, points, notes, model in module.Q:
             assert len(points) >= marks and 2 <= marks <= 6 and model and text.endswith((".", "?")), (module.__name__, number)
             assert (number, text) not in seen
             seen.add((number, text))
+
+
+def test_maths_labels_are_kept_and_follow_through_lines_are_notes(world):
+    q = world["q"]
+    q.marking_scheme = "M1: Substitutes into the formula\nA1: x = 4\nFT their x for the last mark\nFollow through from M1"
+    q.marks_available = 2
+    assert ai_marking.scheme_points(q) == ["M1: Substitutes into the formula", "A1: x = 4"]
+
+
+def test_prompt_explains_method_and_accuracy_marks(world, monkeypatch):
+    seen = stub(monkeypatch, reply(True, True, True))
+    ai_marking.mark_answer(world["user"], world["q"], "working")
+    assert "M = method mark" in seen["prompt"] and "follow through" in seen["prompt"]
