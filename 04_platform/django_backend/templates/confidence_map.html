@@ -27,9 +27,22 @@
     <h1>Confidence map</h1>
     <p class="sub">Every lesson, coloured by how sure you are. A lesson turns green when you get 85%+ on at least two different days. Tap a lesson to drill it.</p>
     <div class="legend"><span class="secure">Secure</span><span class="building">Building</span><span class="weak">Weak</span><span class="untried">Not tried</span></div>
+    <div id="mis"></div>
     <div id="out"><p class="sub">Loading...</p></div>
 </div>
 <script>
+fetch('/api/misconceptions/', { credentials: 'include' }).then(function (r) { return r.json(); }).then(function (d) {
+    var box = document.getElementById('mis'), list = d.misconceptions || [];
+    if (!list.length) return;
+    var card = document.createElement('div'); card.className = 'card';
+    var h = document.createElement('h2'); h.textContent = 'Mix-ups you keep making'; card.appendChild(h);
+    list.forEach(function (m) {
+        var p = document.createElement('p'); p.className = 'sub';
+        var b = document.createElement('strong'); b.textContent = m.label + ' (' + m.subject + ', ' + m.times + ' times). ';
+        p.appendChild(b); p.appendChild(document.createTextNode(m.correction)); card.appendChild(p);
+    });
+    box.appendChild(card);
+}).catch(function () {});
 fetch('/api/confidence-map/', { credentials: 'include' }).then(function (r) { return r.json(); }).then(function (d) {
     var out = document.getElementById('out'); out.replaceChildren();
     (d.subjects || []).forEach(function (s) {

@@ -79,6 +79,7 @@
                 if (chosenBtn) chosenBtn.classList.add(r.is_correct ? 'good' : 'bad');
                 fb.hidden = false;
                 fb.textContent = (r.is_correct ? 'Correct. ' : 'Not quite. ' + (r.correct_answer ? 'Answer: ' + r.correct_answer + '. ' : '')) + (r.explanation || '');
+                if (r.misconception) fb.textContent += ' Common mix-up: ' + r.misconception.label + '. ' + r.misconception.correction + (r.misconception.times > 1 ? ' You have chosen this ' + r.misconception.times + ' times this month.' : '');
                 nextBtn.hidden = false; nextBtn.focus();
                 Array.prototype.forEach.call(stage.querySelectorAll('.opt'), function (b) { b.disabled = true; });
                 if (!r.is_correct && r.follow_up && it.source !== 'follow_up') {  // test it again right away while the explanation is fresh

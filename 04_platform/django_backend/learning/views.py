@@ -1991,7 +1991,12 @@ def submit_attempt(request):
                 if feedback.get('explanation'):
                     payload['explanation'] = feedback['explanation']
             from learning.services.follow_up import similar_question
-            follow = similar_question(request.user, attempt.question)
+            from learning.services.misconceptions import seen_count
+            if attempt.misconception_id:
+                m = attempt.misconception
+                payload['misconception'] = {'label': m.label, 'correction': m.correction,
+                                            'times': seen_count(request.user, m)}
+            follow = similar_question(request.user, attempt.question, attempt.misconception)
             if follow:
                 payload['follow_up'] = QuestionForQuizSerializer(follow).data
         return Response(payload)

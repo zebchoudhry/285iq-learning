@@ -1413,9 +1413,10 @@
                     feedback.style.display = 'block';
 
                     const mf = data.mistake_feedback || null;
-                    const mistakeTag = mf && mf.label
+                    const mc = data.misconception || null;
+                    const mistakeTag = (mf && mf.label
                         ? `<span class="mistake-tag">${escapeHtml(mf.label)}</span> `
-                        : '';
+                        : '') + (mc ? `<div class="mistake-explanation"><strong>Common mix-up: ${escapeHtml(mc.label)}.</strong> ${escapeHtml(mc.correction)}</div>` : '');
 
                     if (state.attempts >= maxAttempts) {
                         // Max attempts reached — show answer and lock
