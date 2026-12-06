@@ -544,3 +544,42 @@ def test_hub_api_carries_the_subject_and_the_page_groups_by_it():
     assert all(g["subject"] for g in listed)
     html = (Path(settings.BASE_DIR) / "templates" / "games_hub.html").read_text(encoding="utf-8")
     assert "bySubject" in html and "'All subjects'" in html and '<section class="group"' in html
+
+
+# ---------------------------------------------------------------------------
+# Sort Drop
+# ---------------------------------------------------------------------------
+def test_sort_sets_are_well_formed():
+    from learning.data.sort_sets import SORT_SETS
+    assert len({st["id"] for st in SORT_SETS}) == len(SORT_SETS)
+    for st in SORT_SETS:
+        cols = st["columns"]
+        assert 2 <= len(cols) <= 4 and len(st["items"]) >= 16, st["id"]
+        texts = [t for t, c, w in st["items"]]
+        assert len(texts) == len(set(texts)), st["id"]
+        assert {c for t, c, w in st["items"]} == set(range(len(cols))), st["id"]  # every column is used
+        assert all(t and w.endswith(".") for t, c, w in st["items"]), st["id"]
+
+
+def test_sort_drop_rounds_grade_and_never_leak():
+    for seed in range(50):
+        rounds = rounds_for("sort-drop", seed)
+        assert 16 <= len(rounds) <= games.SORT_BLOCKS
+        assert len({r["public"]["item"] for r in rounds}) == len(rounds)
+        for r in rounds:
+            assert set(r["public"]) == {"item", "columns", "set"}
+            good, detail = games._sort_grade(r["private"], r["private"]["column"])
+            assert good and r["private"]["columns"][r["private"]["column"]] in detail
+            wrong = (r["private"]["column"] + 1) % len(r["public"]["columns"])
+            assert not games._sort_grade(r["private"], wrong)[0]
+            for bad in (None, True, "0", 1.0):
+                assert not games._sort_grade(r["private"], bad)[0]
+
+
+def test_sort_drop_session_scores_unanswered_blocks_as_wrong(user):
+    session = games.start_session(user, "sort-drop", random.Random(3))
+    for i in range(5):
+        assert games.submit_answer(session, i, session.rounds[i]["private"]["column"])["correct"]
+    age(session, 60)
+    result = games.finish_session(session)
+    assert result["score"] == 5 and result["total"] == len(session.rounds)
