@@ -330,3 +330,11 @@ def test_landing_explains_the_gym_analogy_to_parents(client, content):
     assert "personal trainer" in parents and "Progressive overload" in parents
     for rung in ("Basics", "Guided practice", "Drills", "Mixed practice", "Exam-level"):
         assert rung in parents
+
+
+def test_google_search_console_verification_file_and_meta_tag(db):
+    c = Client()
+    r = c.get("/googlecd88e9a3e57f0f7b.html")
+    assert r.status_code == 200 and r.content.decode() == "google-site-verification: googlecd88e9a3e57f0f7b.html"
+    home = c.get("/", HTTP_HOST=urlparse(SITE).netloc).content.decode()
+    assert '<meta name="google-site-verification" content="OTlS9PMFIi_0BbrIQTANvjCWWIbL-5oL6Qe7U-FswcM"' in home
