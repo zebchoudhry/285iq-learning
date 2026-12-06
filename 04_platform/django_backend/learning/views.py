@@ -1,3 +1,4 @@
+import logging
 from datetime import timedelta
 
 from django.db.models import Count, Q
@@ -1678,17 +1679,35 @@ def mock_exams_list(request):
         if subject_id and sid != subject_id:
             continue
         subj_name = row['lesson__topic__subject__display_name'] or 'Subject'
+        from learning.services.exam_paper import paper_shape
+        from dashboard.models import ExamBoard
+        shape = paper_shape(Subject.objects.get(id=sid), ExamBoard.objects.filter(is_active=True).first())
         out.append({
             'id': f'gen-{sid}',
-            'title': f'Practice mock – {subj_name} (generated)',
+            'title': f'Timed paper – {subj_name}',
             'subject_id': sid,
             'subject_name': subj_name,
-            'time_allowed_minutes': 90,
-            'total_marks': 80,
+            'time_allowed_minutes': shape['minutes'],
+            'total_marks': shape['marks'],
             'is_generated': True,
             'readiness': readiness_payload(sid),
         })
     return Response(out)
+
+
+def _feed_exam_answer_into_practice(student, question, is_correct, raw_answer):
+    """An exam answer is evidence too: it counts toward lesson confidence, and a wrong one goes to the mistake bank."""
+    attempt = QuizAttempt.objects.create(student=student, question=question, is_correct=is_correct)
+    if is_correct:
+        return
+    try:
+        from learning.services.mistake_bank import record_attempt_learning_signals
+        record_attempt_learning_signals(
+            student=student, attempt=attempt, question=question, raw_answer=raw_answer,
+            is_correct=False, wrong_category='', failed_skill='', remediation_tip='',
+        )
+    except Exception:  # never fail an exam answer because of the drill hook
+        logging.getLogger(__name__).exception('exam answer drill hook failed')
 
 
 @api_view(['POST'])
@@ -1743,30 +1762,31 @@ def mock_exam_start(request):
             subject = Subject.objects.get(id=subject_id, is_active=True)
         except Subject.DoesNotExist:
             return Response({'error': 'Subject not found'}, status=status.HTTP_404_NOT_FOUND)
-        qs = Question.objects.filter(
-            lesson__topic__subject=subject,
-            lesson__topic__is_active=True,
-            lesson__is_active=True,
-            is_active=True
-        ).order_by('?')[:30]
-        question_ids = list(qs.values_list('id', flat=True))
-        if len(question_ids) < 5:
-            return Response({'error': 'Not enough questions in question bank for this subject'}, status=status.HTTP_400_BAD_REQUEST)
         exam_board = ExamBoard.objects.filter(is_active=True).first()
         if not exam_board:
             return Response({'error': 'No exam board configured'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-        total_marks = min(80, sum(Question.objects.filter(id__in=question_ids).values_list('marks_available', flat=True)) or 80)
+        from learning.services.exam_paper import build_paper
+        paper = build_paper(request.user, subject, exam_board)
+        question_ids = paper['question_ids']
+        if len(question_ids) < 5:
+            return Response({'error': 'Not enough questions in question bank for this subject'}, status=status.HTTP_400_BAD_REQUEST)
+        total_marks = paper['total_marks']
+        time_allowed_minutes = paper['minutes']
+        # one-off paper for this attempt: inactive so it never shows in the mock list
         mock = MockExam.objects.create(
             subject=subject,
             exam_board=exam_board,
-            title=f'Practice mock – {subject.display_name} (generated)',
+            title=f'Timed paper – {subject.display_name}',
             total_marks=total_marks,
-            time_allowed_minutes=90,
+            time_allowed_minutes=time_allowed_minutes,
             tier=getattr(subject, 'tier', 'higher'),
+            is_active=False,
         )
-        for i, qid in enumerate(question_ids):
-            q = Question.objects.get(id=qid)
-            MockExamQuestion.objects.create(mock_exam=mock, question_id=qid, order=i, marks=q.marks_available)
+        marks_by_id = dict(Question.objects.filter(id__in=question_ids).values_list('id', 'marks_available'))
+        MockExamQuestion.objects.bulk_create([
+            MockExamQuestion(mock_exam=mock, question_id=qid, order=i, marks=max(1, marks_by_id.get(qid) or 1))
+            for i, qid in enumerate(question_ids)
+        ])
     else:
         try:
             mock = MockExam.objects.get(id=mock_exam_id, is_active=True)
@@ -1852,6 +1872,12 @@ def mock_exam_submit(request, attempt_id):
         raw = request.data.get("answer") or ""
         is_correct, _ = answers_equivalent(raw, question.correct_answer or "")
     marks_achieved = marks_for_question if is_correct else 0
+    _, first_answer = MockExamAttemptAnswer.objects.get_or_create(
+        attempt=attempt, question=question,
+        defaults={'marks_achieved': marks_achieved, 'correct': is_correct},
+    )
+    if first_answer:
+        _feed_exam_answer_into_practice(request.user, question, is_correct, request.data.get('answer') or '')
     MockExamAttemptAnswer.objects.update_or_create(
         attempt=attempt, question=question,
         defaults={'marks_achieved': marks_achieved, 'correct': is_correct},
