@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Physics equations - 285IQ</title>
+    <link rel="stylesheet" href="/static/learning/app_theme.css">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #020817; min-height: 100vh; padding: 20px; color: #e5e7eb; }
+        .wrap { max-width: 780px; margin: 0 auto; }
+        a { color: #7dd3fc; font-weight: 700; text-decoration: none; }
+        h1 { font-size: 26px; color: #fff; margin: 16px 0 6px; }
+        .sub { color: #c7d2fe; margin-bottom: 14px; line-height: 1.5; }
+        .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+        .tab { font: inherit; font-weight: 700; padding: 8px 14px; border-radius: 10px; border: 1px solid #334155; background: #111827; color: #cbd5e1; cursor: pointer; }
+        .tab[aria-pressed="true"] { background: #22d3ee; color: #0f172a; border-color: #22d3ee; }
+        details, .card { background: rgba(15,23,42,0.7); border: 1px solid rgba(199,210,254,0.25); border-radius: 14px; padding: 14px 16px; margin-bottom: 12px; }
+        summary { cursor: pointer; font-weight: 800; color: #fff; font-size: 17px; }
+        summary span { color: #7dd3fc; font-weight: 600; margin-left: 8px; }
+        h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: #7dd3fc; margin: 12px 0 4px; }
+        p { line-height: 1.5; color: #e2e8f0; }
+        .eq { font-size: 20px; font-weight: 800; color: #fff; margin: 8px 0; }
+        .tip { color: #bbf7d0; }
+        .btn { font: inherit; font-weight: 700; padding: 10px 16px; border-radius: 10px; border: 0; cursor: pointer; margin: 8px 8px 0 0; background: #22d3ee; color: #0f172a; }
+        .btn.alt { background: #334155; color: #e2e8f0; }
+        .ans { margin-top: 10px; padding: 10px; border-radius: 10px; background: #0b1220; }
+        .note { margin-top: 18px; font-size: 13px; color: #94a3b8; }
+        [hidden] { display: none; }
+    </style>
+</head>
+<body class="iq-app">
+<div class="wrap">
+    <a href="/revision/">&larr; Revision planner</a>
+    <h1>Physics equations</h1>
+    <p class="sub">Some you must learn. Some are given on the paper, so you must know when to use them. Each has a worked example. Then test yourself and practise in <a href="/written/">written answers</a>.</p>
+    <div class="tabs" id="tabs" role="group" aria-label="View">
+        <button class="tab" type="button" data-k="recall">Learn these</button>
+        <button class="tab" type="button" data-k="given">Given in the exam</button>
+        <button class="tab" type="button" data-k="test">Test me</button>
+    </div>
+    <div id="list"><p class="sub">Loading...</p></div>
+    <p class="note">Check your exam board's equation sheet. Your teacher may list different equations to learn.</p>
+</div>
+<script>
+(function () {
+    function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+    var all = [], current = 'recall', tabs = document.getElementById('tabs'), box = document.getElementById('list');
+    var KEY = 'iq285_equation_scores';
+    var scores = {};
+    try { scores = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { scores = {}; }
+    function save() { try { localStorage.setItem(KEY, JSON.stringify(scores)); } catch (e) {} }
+
+    function detail(q) {
+        var d = el('details'), s = el('summary', null, q.name);
+        s.appendChild(el('span', null, q.symbols));
+        d.appendChild(s);
+        d.appendChild(el('p', 'eq', q.words));
+        d.appendChild(el('h3', null, 'Units'));
+        d.appendChild(el('p', null, q.units));
+        d.appendChild(el('h3', null, 'Worked example'));
+        d.appendChild(el('p', null, q.example.question));
+        d.appendChild(el('p', null, q.example.working + ' = ' + q.example.answer));
+        d.appendChild(el('h3', null, 'Tip'));
+        d.appendChild(el('p', 'tip', q.tip));
+        return d;
+    }
+
+    // Lower score = shown more often. Unseen starts at 0.
+    function pick(pool) {
+        var weights = pool.map(function (q) { return 1 / (1 + Math.max(0, scores[q.id] || 0)); });
+        var total = weights.reduce(function (a, b) { return a + b; }, 0), r = Math.random() * total;
+        for (var i = 0; i < pool.length; i++) { r -= weights[i]; if (r <= 0) return pool[i]; }
+        return pool[pool.length - 1];
+    }
+
+    function test() {
+        var pool = all;
+        var card = el('div', 'card');
+        function next() {
+            var q = pick(pool);
+            card.replaceChildren();
+            card.appendChild(el('h3', null, 'Write the equation for'));
+            card.appendChild(el('p', 'eq', q.name));
+            var reveal = el('button', 'btn', 'Show answer'); reveal.type = 'button';
+            var ans = el('div', 'ans'); ans.hidden = true;
+            ans.appendChild(el('p', 'eq', q.words));
+            ans.appendChild(el('p', null, q.symbols + ' - ' + q.units));
+            ans.appendChild(el('p', null, q.recall ? 'You must learn this one.' : 'Given in the exam. Know when to use it.'));
+            var got = el('button', 'btn', 'Got it'), not = el('button', 'btn alt', 'Not yet');
+            got.type = not.type = 'button'; got.hidden = not.hidden = true;
+            reveal.onclick = function () { ans.hidden = false; got.hidden = not.hidden = false; reveal.hidden = true; };
+            got.onclick = function () { scores[q.id] = Math.min(5, (scores[q.id] || 0) + 1); save(); next(); };
+            not.onclick = function () { scores[q.id] = Math.max(-3, (scores[q.id] || 0) - 1); save(); next(); };
+            card.appendChild(reveal); card.appendChild(ans); card.appendChild(got); card.appendChild(not);
+        }
+        next();
+        return card;
+    }
+
+    function show() {
+        Array.prototype.forEach.call(tabs.children, function (b) { b.setAttribute('aria-pressed', b.dataset.k === current ? 'true' : 'false'); });
+        box.replaceChildren();
+        if (!all.length) { box.appendChild(el('p', 'sub', 'No equations found.')); return; }
+        if (current === 'test') { box.appendChild(test()); return; }
+        all.filter(function (q) { return q.recall === (current === 'recall'); }).forEach(function (q) { box.appendChild(detail(q)); });
+    }
+    Array.prototype.forEach.call(tabs.children, function (b) { b.onclick = function () { current = b.dataset.k; show(); }; });
+    fetch('/api/equations/', { credentials: 'include' }).then(function (r) { return r.json(); }).then(function (d) {
+        all = d.equations || [];
+        show();
+    }).catch(function () { box.replaceChildren(el('p', 'sub', 'Could not load. Refresh to try again.')); });
+})();
+</script>
+</body>
+</html>

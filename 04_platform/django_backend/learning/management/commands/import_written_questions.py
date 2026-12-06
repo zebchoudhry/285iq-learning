@@ -5,6 +5,7 @@ from learning.data.written_biology import Q as BIOLOGY
 from learning.data.written_chemistry import Q as CHEMISTRY
 from learning.data.written_maths import Q as MATHS
 from learning.data.written_physics import Q as PHYSICS
+from learning.data.written_calculations import SETS as CALC_SETS
 from learning.data.written_practicals import SETS as PRACTICAL_SETS
 from learning.models import Lesson, Question
 
@@ -13,7 +14,7 @@ SETS = {
     "biology": BIOLOGY + PRACTICAL_SETS["biology"],
     "chemistry": CHEMISTRY + PRACTICAL_SETS["chemistry"],
     "mathematics": MATHS,
-    "physics": PHYSICS + PRACTICAL_SETS["physics"],
+    "physics": PHYSICS + PRACTICAL_SETS["physics"] + CALC_SETS["physics"],
 }
 
 

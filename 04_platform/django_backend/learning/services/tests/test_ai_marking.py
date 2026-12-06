@@ -120,9 +120,10 @@ def test_import_command_hides_questions_until_published(world):
 
 
 def test_every_question_has_enough_mark_points():
-    from learning.data import written_biology, written_chemistry, written_maths, written_physics, written_practicals
+    from learning.data import written_biology, written_chemistry, written_maths, written_physics, written_practicals, written_calculations
     sets = [(m.__name__, m.Q) for m in (written_biology, written_chemistry, written_maths, written_physics)]
     sets += [("practicals_" + k, v) for k, v in written_practicals.SETS.items()]
+    sets += [("calc_" + k, v) for k, v in written_calculations.SETS.items()]
     for name, rows in sets:
         seen = set()
         for number, difficulty, marks, text, points, notes, model in rows:

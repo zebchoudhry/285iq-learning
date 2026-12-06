@@ -111,3 +111,17 @@ def practicals_page(request):
     if not request.user.is_authenticated:
         return redirect("/login/")
     return render(request, "practicals.html")
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def equations(request):
+    """Physics equations: which to recall, which are given, and a worked example of each."""
+    from learning.data.equations import EQUATIONS
+    return Response({"equations": EQUATIONS})
+
+
+def equations_page(request):
+    if not request.user.is_authenticated:
+        return redirect("/login/")
+    return render(request, "equations.html")
