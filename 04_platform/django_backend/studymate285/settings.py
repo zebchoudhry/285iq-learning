@@ -265,6 +265,9 @@ SERVER_EMAIL = DEFAULT_FROM_EMAIL
 # Reset links work for 24 hours, which is what the email tells the user.
 PASSWORD_RESET_TIMEOUT = 60 * 60 * 24
 
+# Switch decision engine version: '1.0' (frozen) or '1.1' (skill-rating)
+DECISION_ENGINE_VERSION = config('DECISION_ENGINE_VERSION', default='1.0')
+
 # LLM configuration (Phase 4)
 # LLM_BACKEND: disabled | mock | openai_compatible | huggingface
 LLM_BACKEND = config('LLM_BACKEND', default='disabled')
