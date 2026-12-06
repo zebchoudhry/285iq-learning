@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Required practicals - 285IQ</title>
+    <link rel="stylesheet" href="/static/learning/app_theme.css">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #020817; min-height: 100vh; padding: 20px; color: #e5e7eb; }
+        .wrap { max-width: 780px; margin: 0 auto; }
+        a { color: #7dd3fc; font-weight: 700; text-decoration: none; }
+        h1 { font-size: 26px; color: #fff; margin: 16px 0 6px; }
+        .sub { color: #c7d2fe; margin-bottom: 14px; line-height: 1.5; }
+        .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+        .tab { font: inherit; font-weight: 700; padding: 8px 14px; border-radius: 10px; border: 1px solid #334155; background: #111827; color: #cbd5e1; cursor: pointer; }
+        .tab[aria-pressed="true"] { background: #22d3ee; color: #0f172a; border-color: #22d3ee; }
+        details { background: rgba(15,23,42,0.7); border: 1px solid rgba(199,210,254,0.25); border-radius: 14px; padding: 14px 16px; margin-bottom: 12px; }
+        summary { cursor: pointer; font-weight: 800; color: #fff; font-size: 17px; }
+        h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: #7dd3fc; margin: 14px 0 6px; }
+        p, li { line-height: 1.5; color: #e2e8f0; }
+        ul, ol { padding-left: 22px; }
+        li { margin: 3px 0; }
+        .warn li { color: #fca5a5; }
+        .tip li { color: #bbf7d0; }
+        .var { display: grid; grid-template-columns: 110px 1fr; gap: 4px 10px; }
+        .var b { color: #94a3b8; font-weight: 600; }
+        .note { margin-top: 18px; font-size: 13px; color: #94a3b8; }
+    </style>
+</head>
+<body class="iq-app">
+<div class="wrap">
+    <a href="/revision/">&larr; Revision planner</a>
+    <h1>Required practicals</h1>
+    <p class="sub">The practicals you are expected to know, with the method, the variables, the safety points and what examiners ask. Learn the method, then practise explaining it in <a href="/written/">written answers</a>.</p>
+    <div class="tabs" id="tabs" role="group" aria-label="Subject"></div>
+    <div id="list"><p class="sub">Loading...</p></div>
+    <p class="note">Check the practicals your school has told you to focus on. Your teacher may use different equipment.</p>
+</div>
+<script>
+(function () {
+    function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+    function section(parent, title, items, ordered, cls) {
+        if (!items || !items.length) return;
+        parent.appendChild(el('h3', null, title));
+        var list = el(ordered ? 'ol' : 'ul', cls);
+        items.forEach(function (t) { list.appendChild(el('li', null, t)); });
+        parent.appendChild(list);
+    }
+    var data = {}, current = 'biology', tabs = document.getElementById('tabs'), box = document.getElementById('list');
+    var names = { biology: 'Biology', chemistry: 'Chemistry', physics: 'Physics' };
+    function show() {
+        Array.prototype.forEach.call(tabs.children, function (b) { b.setAttribute('aria-pressed', b.dataset.k === current ? 'true' : 'false'); });
+        box.replaceChildren();
+        (data[current] || []).forEach(function (p) {
+            var d = el('details'), s = el('summary', null, p.title);
+            d.appendChild(s);
+            d.appendChild(el('p', null, p.aim));
+            section(d, 'You need', p.equipment, false);
+            section(d, 'Method', p.method, true);
+            if (p.variables) {
+                d.appendChild(el('h3', null, 'Variables'));
+                var v = el('div', 'var');
+                [['independent', 'Change'], ['dependent', 'Measure'], ['control', 'Keep the same']].forEach(function (k) {
+                    v.appendChild(el('b', null, k[1])); v.appendChild(el('span', null, p.variables[k[0]] || '-'));
+                });
+                d.appendChild(v);
+            }
+            section(d, 'Safety', p.hazards, false, 'warn');
+            section(d, 'What examiners ask', p.exam_points, false, 'tip');
+            section(d, 'Common mistakes', p.mistakes, false, 'warn');
+            box.appendChild(d);
+        });
+    }
+    fetch('/api/practicals/', { credentials: 'include' }).then(function (r) { return r.json(); }).then(function (d) {
+        data = d.practicals || {};
+        Object.keys(data).forEach(function (k) {
+            var b = el('button', 'tab', names[k] || k); b.type = 'button'; b.dataset.k = k;
+            b.onclick = function () { current = k; show(); };
+            tabs.appendChild(b);
+        });
+        current = Object.keys(data)[0] || 'biology';
+        show();
+    }).catch(function () { box.replaceChildren(el('p', 'sub', 'Could not load. Refresh to try again.')); });
+})();
+</script>
+</body>
+</html>

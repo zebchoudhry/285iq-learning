@@ -1,0 +1,81 @@
+"""
+Original written questions about the required practicals, written for 285IQ.
+Same tuple format as written_biology.py: (lesson number, difficulty, marks, question, mark points, notes, model answer).
+Teacher review needed before publishing.
+"""
+BIOLOGY = [
+ ("1.3", 2, 4, "Describe how to prepare a slide of onion cells and view them with a light microscope.",
+  ["Place a thin layer of onion epidermis on a slide with a drop of water or stain", "Lower the cover slip at an angle (using a mounted needle) to avoid trapping air bubbles", "Start with the lowest power objective lens", "Focus using the coarse focus then the fine focus"],
+  [], "Put a thin piece of onion skin on a slide with a drop of stain. Lower a cover slip at an angle to avoid air bubbles. Start on the lowest power lens and focus with the coarse then the fine focus."),
+ ("1.9", 4, 5, "Describe how to investigate the effect of an antibiotic on the growth of bacteria, and how to keep the investigation safe.",
+  ["Use sterile equipment, sterilising the inoculating loop in a flame", "Spread the bacteria evenly over sterile agar", "Place discs soaked in the antibiotic on the agar, and a control disc with no antibiotic", "Tape the lid loosely and incubate at 25 degrees C, not 37, so human pathogens do not grow", "Measure the clear zone around each disc: a bigger zone means a more effective antibiotic"],
+  [], "Sterilise the loop and spread bacteria on sterile agar. Add antibiotic discs and a control disc. Tape the lid on loosely and incubate at 25 degrees C so dangerous pathogens do not grow. Measure the clear zones."),
+ ("1.14", 4, 5, "Describe how you could find the concentration of the solution inside potato cells using sugar solutions of different concentrations.",
+  ["Cut potato cylinders of equal size and measure the mass of each", "Place one in each sugar solution for the same length of time", "Blot dry and measure the mass again", "Calculate the percentage change in mass for each", "Plot percentage change against concentration: where the line crosses zero is the concentration of the cell solution"],
+  [], "Cut equal potato cylinders and weigh them. Leave one in each sugar solution for the same time, blot and reweigh. Work out the percentage mass change and plot it against concentration. The concentration where the line crosses zero matches the inside of the cells."),
+ ("2.8", 2, 4, "Describe how to test a food for starch and for sugar, and give the positive result for each.",
+  ["Starch: add iodine solution", "Starch is present if the colour changes from orange-brown to blue-black", "Sugar: add Benedict's solution and heat in a water bath", "Sugar is present if the colour changes from blue to green, yellow, orange or brick red"],
+  [], "Add iodine for starch: it turns blue-black. Add Benedict's and heat in a water bath for sugar: it turns green, yellow, orange or red."),
+ ("2.3", 4, 5, "Describe how you would investigate the effect of pH on the rate at which amylase digests starch.",
+  ["Mix amylase, starch and a buffer of a known pH", "Keep the mixture in a water bath at a constant temperature", "Every 30 seconds put a drop of the mixture into iodine on a spotting tile", "Record the time taken for the iodine to stop turning blue-black", "Repeat with buffers of different pH; the shorter the time, the faster the rate"],
+  [], "Mix amylase, starch and a buffer in a water bath at constant temperature. Test drops with iodine every 30 seconds until it stays orange-brown. Repeat for other pH values, since a shorter time means a faster rate."),
+ ("4.2", 4, 5, "Describe how to investigate the effect of light intensity on the rate of photosynthesis in pondweed, and suggest one way to improve the accuracy.",
+  ["Put pondweed in water containing dissolved sodium hydrogen carbonate (a source of carbon dioxide)", "Place a lamp at a measured distance from the pondweed", "Count the bubbles of oxygen released in a set time", "Repeat at different distances while keeping the temperature constant", "Improve accuracy by collecting the gas and measuring its volume, or by repeating and taking a mean"],
+  [], "Put pondweed in sodium hydrogen carbonate solution and a lamp at a known distance. Count bubbles per minute and repeat at other distances with a constant temperature. Collecting the gas in a capillary tube measures it more accurately."),
+ ("5.2", 3, 4, "Describe how to measure a person's reaction time using a ruler, and how to make the results reliable.",
+  ["One person holds a ruler vertically and drops it without warning", "The other catches it and the distance it fell is recorded", "Repeat several times and calculate a mean", "Keep the starting position, the ruler and the person the same"],
+  [], "A partner drops a ruler without warning and you catch it. Record how far it fell. Repeat several times, take a mean, and keep everything else the same."),
+]
+
+CHEMISTRY = [
+ ("4.4", 3, 3, "When making copper sulfate crystals from copper oxide and sulfuric acid, explain why excess copper oxide is used and why the solution is not heated until it is dry.",
+  ["Excess copper oxide makes sure all the acid has reacted", "The leftover copper oxide is removed by filtering", "Heating to dryness would lose water of crystallisation or spoil the crystals, so the solution is left to crystallise"],
+  [], "Excess copper oxide makes sure no acid is left, and it is filtered off. The solution is not heated to dryness because that would damage the crystals, so it is left to crystallise slowly."),
+ ("4.2", 3, 2, "In a titration the volumes of acid added were 24.50 (rough), 22.15, 22.20 and 22.25 cm3. Calculate the mean titre using concordant results.",
+  ["M1: Ignores the rough result 24.50", "A1: 22.20 cm3"],
+  ["Allow: 22.2"], "The rough result is ignored. The mean of 22.15, 22.20 and 22.25 is 22.20 cm3."),
+ ("4.10", 4, 4, "Copper sulfate solution is electrolysed using inert electrodes. State the product at each electrode and explain the product at the cathode.",
+  ["Copper is produced at the cathode", "Copper is less reactive than hydrogen so it is discharged", "Oxygen is produced at the anode", "Oxygen relights a glowing splint"],
+  ["Allow: any correct test for oxygen"], "Copper forms at the cathode because it is less reactive than hydrogen. Oxygen forms at the anode, and it relights a glowing splint."),
+ ("5.1", 3, 4, "Describe how to measure the temperature change when an acid reacts with an alkali, and how to reduce energy lost to the surroundings.",
+  ["Measure fixed volumes of each solution and record their starting temperatures", "Mix them in an insulated polystyrene cup", "Put a lid on the cup and stir", "Record the highest temperature reached and find the change"],
+  [], "Measure fixed volumes and their starting temperatures. Mix in a polystyrene cup with a lid, stir, and record the highest temperature. The cup and lid reduce energy lost."),
+ ("6.2", 3, 4, "Describe how to investigate how the concentration of sodium thiosulfate affects the rate of its reaction with hydrochloric acid.",
+  ["Put a measured volume of sodium thiosulfate on a cross drawn on paper", "Add a measured volume of acid and start a timer", "Stop the timer when the cross can no longer be seen", "Repeat with different concentrations, keeping everything else constant"],
+  ["Allow: rate = 1 / time"], "Put thiosulfate in a flask over a cross, add acid and start the timer. Stop when the cross disappears. Repeat with other concentrations, keeping everything else the same."),
+ ("1.5", 3, 5, "Describe how to use paper chromatography to find out which dyes are in an ink, and how an Rf value is calculated.",
+  ["Draw a start line in pencil near the bottom of the paper", "Put a spot of the ink on the line", "Place the paper in a beaker with the solvent below the start line", "Remove it when the solvent is near the top and mark the solvent front", "Rf = distance moved by the dye divided by distance moved by the solvent"],
+  ["Allow: pencil is used because ink would dissolve in the solvent"], "Draw a pencil line and spot the ink on it. Stand the paper in solvent below the line. When the solvent is near the top, mark the front. Rf is the distance moved by the dye divided by the distance moved by the solvent."),
+ ("1.6", 3, 4, "Describe how to obtain pure water from salt water, and how to show the water is pure.",
+  ["Heat the salt water so that the water boils", "The steam passes into a condenser that is cooled", "The steam condenses and the pure water is collected", "Pure water boils at 100 degrees C (or leaves no residue when evaporated)"],
+  [], "Boil the salt water and pass the steam through a cooled condenser. Collect the liquid water. It is pure if it boils at exactly 100 degrees C or leaves no solid when evaporated."),
+]
+
+PHYSICS = [
+ ("2.2", 3, 5, "Describe how to investigate how the resistance of a wire depends on its length.",
+  ["Connect an ammeter in series with the wire", "Connect a voltmeter in parallel across the length of wire being tested", "Record the potential difference and current for a measured length", "Calculate resistance = potential difference / current", "Repeat for different lengths, switching off between readings so the wire does not heat up"],
+  [], "Put an ammeter in series and a voltmeter across the wire length. Record the potential difference and current, then calculate resistance. Repeat for other lengths, switching off between readings to keep the wire cool."),
+ ("2.2", 3, 3, "Describe the shape of the current-potential difference graph for a diode and explain what it shows.",
+  ["Current flows in one direction only (the forward direction)", "There is almost no current in the reverse direction", "A diode has a very high resistance in the reverse direction"],
+  [], "A diode lets current through in only one direction. In reverse there is almost no current because its resistance is very high."),
+ ("3.2", 2, 4, "Describe how to measure the density of a liquid.",
+  ["Measure the mass of an empty measuring cylinder", "Add some liquid and read its volume at the bottom of the meniscus", "Measure the mass of the cylinder and liquid, and subtract to find the mass of the liquid", "Density = mass / volume"],
+  [], "Weigh an empty measuring cylinder, add liquid and read the volume. Weigh again, subtract to find the liquid's mass, then divide mass by volume."),
+ ("6.1", 3, 4, "Describe how to measure the speed of water waves in a ripple tank.",
+  ["Use a strobe light (or photograph) to see the pattern as stationary", "Measure the distance across several wavelengths and divide to find the wavelength", "Find the frequency from the vibrator or by counting waves per second", "Wave speed = frequency x wavelength"],
+  [], "Freeze the pattern with a strobe, measure across several wavelengths and divide. Find the frequency from the vibrator, then multiply frequency by wavelength."),
+ ("6.12", 3, 4, "Describe how to investigate how well different surfaces emit infrared radiation using a Leslie cube.",
+  ["Fill the cube with hot water", "Hold an infrared detector at the same distance from each face", "Record the detector reading for each surface", "A matt black surface emits the most and a shiny silver surface the least"],
+  [], "Fill the Leslie cube with hot water. Measure each face with an infrared detector at the same distance. Matt black emits most, shiny silver least."),
+ ("5.5", 3, 5, "Describe how to investigate how the extension of a spring depends on the force applied to it.",
+  ["Measure the original length of the spring", "Add weights one at a time", "Measure the new length each time", "Extension = new length - original length", "Plot force against extension: a straight line through the origin shows they are directly proportional"],
+  [], "Measure the spring's original length, add weights one at a time and measure each new length. Find each extension and plot force against extension. A straight line through the origin means they are directly proportional."),
+ ("5.17", 4, 5, "Describe how to investigate how the acceleration of a trolley depends on the force acting on it.",
+  ["Attach a hanging mass to the trolley with a string over a pulley", "Measure the acceleration using light gates or a ticker timer", "Change the force by moving masses from the trolley to the hanger so the total mass stays constant", "Repeat and take a mean for each force", "Plot acceleration against force: a straight line through the origin shows they are directly proportional"],
+  [], "Pull the trolley with a hanging weight and measure its acceleration with light gates. Change the force by moving masses from the trolley to the hanger so the total mass stays the same. Repeat and plot acceleration against force."),
+ ("6.3", 3, 5, "Describe how to investigate the refraction of light by a rectangular glass block.",
+  ["Place the block on paper and draw around it", "Shine a ray from a ray box into the block at an angle", "Mark the incoming and outgoing rays, then remove the block and draw the ray through it", "Draw the normal and measure the angles of incidence and refraction", "Repeat for different angles of incidence"],
+  [], "Draw around the block on paper and send a ray through it. Mark the ray going in and out, remove the block, join the points and draw the normal. Measure the angles of incidence and refraction, and repeat at other angles."),
+]
+
+SETS = {"biology": BIOLOGY, "chemistry": CHEMISTRY, "physics": PHYSICS}
