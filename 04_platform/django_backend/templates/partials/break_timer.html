@@ -1,0 +1,99 @@
+<!-- Break timer: 25 min focus, 5 min break, 20 min after every 4th block, ~2 h daily soft cap, late-night stop.
+     Counts only time the page is visible and the student has touched it in the last minute.
+     Not included on timed exam pages: real exams have no breaks. -->
+<style>
+  #bt-chip{position:fixed;left:12px;bottom:12px;z-index:9998;background:rgba(15,23,42,.85);color:#e2e8f0;font:600 12px/1 system-ui,sans-serif;padding:7px 10px;border-radius:999px;pointer-events:none}
+  #bt-overlay{position:fixed;inset:0;z-index:9999;background:rgba(2,6,23,.96);color:#f1f5f9;display:none;align-items:center;justify-content:center;font-family:system-ui,sans-serif;text-align:center;padding:24px}
+  #bt-overlay .bt-box{max-width:440px}
+  #bt-overlay h2{font-size:26px;margin:0 0 8px}
+  #bt-overlay .bt-time{font-size:56px;font-weight:800;margin:14px 0;font-variant-numeric:tabular-nums}
+  #bt-overlay ul{text-align:left;margin:12px auto;padding-left:20px;line-height:1.7;color:#cbd5e1}
+  #bt-overlay p{color:#cbd5e1;line-height:1.5}
+  #bt-overlay button{margin:6px;padding:10px 18px;border-radius:10px;border:0;font:600 15px system-ui,sans-serif;cursor:pointer}
+  #bt-overlay .bt-main{background:#22c55e;color:#04210f}
+  #bt-overlay .bt-alt{background:#334155;color:#e2e8f0}
+</style>
+<div id="bt-chip" aria-hidden="true"></div>
+<div id="bt-overlay" role="dialog" aria-modal="true" aria-labelledby="bt-title"><div class="bt-box" id="bt-box"></div></div>
+<script>
+(function () {
+  var WORK = 25 * 60, SHORT = 5 * 60, LONG = 20 * 60, BLOCKS = 4;
+  var CAP = 120 * 60, CAP_EXTRA = 15 * 60, IDLE_MS = 60 * 1000;
+  var LATE_FROM = 22, LATE_UNTIL = 5, LATE_SNOOZE_MS = 10 * 60 * 1000;
+
+  function today() { var d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+  var KEY = '285iq-break-' + today();
+  function load() {
+    try { return Object.assign({ active: 0, block: 0, blocks: 0, breakUntil: 0, breakLen: 0, capAt: CAP, lateUntil: 0 }, JSON.parse(localStorage.getItem(KEY) || '{}')); }
+    catch (e) { return { active: 0, block: 0, blocks: 0, breakUntil: 0, breakLen: 0, capAt: CAP, lateUntil: 0 }; }
+  }
+  function save(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} }
+
+  var chip = document.getElementById('bt-chip');
+  var overlay = document.getElementById('bt-overlay');
+  var box = document.getElementById('bt-box');
+  var lastTouch = Date.now();
+  var showing = '';
+  ['pointerdown', 'keydown', 'scroll', 'touchstart', 'wheel'].forEach(function (ev) {
+    window.addEventListener(ev, function () { lastTouch = Date.now(); }, { passive: true, capture: true });
+  });
+
+  function mmss(sec) { sec = Math.max(0, Math.ceil(sec)); return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); }
+  function show(kind, html) {
+    if (showing !== kind) { box.innerHTML = html; showing = kind; overlay.style.display = 'flex'; var b = box.querySelector('button'); if (b) b.focus(); }
+  }
+  function hide() { showing = ''; overlay.style.display = 'none'; }
+
+  box.addEventListener('click', function (e) {
+    var act = e.target.getAttribute && e.target.getAttribute('data-bt');
+    if (!act) return;
+    var s = load();
+    if (act === 'back') { hide(); }
+    if (act === 'extra') { s.capAt = s.active + CAP_EXTRA; save(s); hide(); }
+    if (act === 'late') { s.lateUntil = Date.now() + LATE_SNOOZE_MS; save(s); hide(); }
+    if (act === 'stop') { window.location.href = '/'; }
+  });
+
+  function isLate() { var h = new Date().getHours(); return h >= LATE_FROM || h < LATE_UNTIL; }
+
+  function tick() {
+    var s = load(), now = Date.now();
+    if (s.breakUntil > now) {
+      var long = s.breakLen >= LONG;
+      show('break', '<h2 id="bt-title">' + (long ? 'Long break' : 'Break time') + '</h2>' +
+        '<p>' + (long ? 'Four focus blocks done. Your brain needs a proper rest to lock it in.' : '25 minutes of focus done. Short breaks keep you sharp for longer.') + '</p>' +
+        '<div class="bt-time" id="bt-count"></div>' +
+        '<ul><li>Stand up and move</li><li>Drink some water</li><li>Look at something far away</li><li>Leave the phone too: scrolling is not a break</li></ul>');
+      document.getElementById('bt-count').textContent = mmss((s.breakUntil - now) / 1000);
+      chip.textContent = 'On a break';
+      return;
+    }
+    if (showing === 'break') {
+      show('ready', '<h2 id="bt-title">Break over</h2><p>Fresh block: 25 minutes of focus.</p><button class="bt-main" data-bt="back">Back to it</button>');
+    }
+    if (s.active >= s.capAt) {
+      show('cap', '<h2 id="bt-title">That is enough for today</h2><p>You have done about ' + Math.round(s.active / 60) +
+        ' minutes. More today gives less back; sleep files away what you practised.</p>' +
+        '<button class="bt-main" data-bt="stop">Done for today</button><button class="bt-alt" data-bt="extra">Finish what I am on (15 min)</button>');
+    } else if (isLate() && s.lateUntil < now) {
+      show('late', '<h2 id="bt-title">It is getting late</h2><p>Sleep does more for your memory than another set of questions tonight.</p>' +
+        '<button class="bt-main" data-bt="stop">Stop for tonight</button><button class="bt-alt" data-bt="late">10 more minutes</button>');
+    }
+    if (showing) { chip.textContent = ''; return; }
+
+    if (document.visibilityState === 'visible' && now - lastTouch < IDLE_MS) {
+      s.active += 1; s.block += 1;
+      if (s.block >= WORK) {
+        s.blocks += 1; s.block = 0;
+        s.breakLen = s.blocks % BLOCKS === 0 ? LONG : SHORT;
+        s.breakUntil = now + s.breakLen * 1000;
+      }
+      save(s);
+    }
+    chip.textContent = 'Break in ' + Math.max(1, Math.ceil((WORK - s.block) / 60)) + ' min';
+  }
+
+  tick();
+  setInterval(tick, 1000);
+})();
+</script>
