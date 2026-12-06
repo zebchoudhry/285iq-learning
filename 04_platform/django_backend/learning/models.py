@@ -301,6 +301,10 @@ class QuizAttempt(models.Model):
         default=False,
         help_text='Flagged for review after repeated wrong answers',
     )
+    guessed = models.BooleanField(
+        default=False,
+        help_text='The student said they guessed; a lucky guess does not count toward being secure',
+    )
 
     class Meta:
         ordering = ['-attempted_at']

@@ -63,6 +63,19 @@ def timetable(request):
     return Response(rt.build_timetable(request.user))
 
 
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def confidence_map(request):
+    from learning.services.confidence import confidence_map as build
+    return Response({"subjects": build(request.user)})
+
+
+def map_page(request):
+    if not request.user.is_authenticated:
+        return redirect("/login/")
+    return render(request, "confidence_map.html")
+
+
 @ensure_csrf_cookie
 def today_page(request):
     if not request.user.is_authenticated:

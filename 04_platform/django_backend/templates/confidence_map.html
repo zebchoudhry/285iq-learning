@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Confidence map - 285IQ</title>
+    <link rel="stylesheet" href="/static/learning/app_theme.css">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #020817; min-height: 100vh; padding: 20px; color: #e5e7eb; }
+        .wrap { max-width: 860px; margin: 0 auto; }
+        a { color: #7dd3fc; text-decoration: none; font-weight: 700; }
+        h1 { font-size: 26px; color: #fff; margin: 16px 0 6px; }
+        .sub { color: #c7d2fe; margin-bottom: 14px; line-height: 1.5; }
+        .legend span, .cell { display: inline-block; padding: 4px 9px; border-radius: 8px; font-size: 12px; font-weight: 700; color: #04210f; margin: 0 6px 6px 0; }
+        .secure { background: #22c55e; } .building { background: #facc15; } .weak { background: #f87171; } .untried { background: #475569; color: #e2e8f0; }
+        .card { background: rgba(15,23,42,0.7); border: 1px solid rgba(199,210,254,0.25); border-radius: 14px; padding: 16px; margin-bottom: 16px; }
+        h2 { font-size: 18px; color: #fff; margin-bottom: 8px; }
+        .topic { margin: 10px 0 4px; font-size: 13px; color: #94a3b8; }
+        .cell { font-size: 13px; padding: 8px 11px; }
+        .cell small { font-weight: 500; opacity: .85; }
+    </style>
+</head>
+<body class="iq-app">
+<div class="wrap">
+    <a href="/revision/">&larr; Revision planner</a>
+    <h1>Confidence map</h1>
+    <p class="sub">Every lesson, coloured by how sure you are. A lesson turns green when you get 85%+ on at least two different days. Tap a lesson to drill it.</p>
+    <div class="legend"><span class="secure">Secure</span><span class="building">Building</span><span class="weak">Weak</span><span class="untried">Not tried</span></div>
+    <div id="out"><p class="sub">Loading...</p></div>
+</div>
+<script>
+fetch('/api/confidence-map/', { credentials: 'include' }).then(function (r) { return r.json(); }).then(function (d) {
+    var out = document.getElementById('out'); out.replaceChildren();
+    (d.subjects || []).forEach(function (s) {
+        var card = document.createElement('div'); card.className = 'card';
+        var h = document.createElement('h2'); h.textContent = s.subject + ': ' + s.secure + ' of ' + s.total + ' lessons secure'; card.appendChild(h);
+        s.topics.forEach(function (t) {
+            var tt = document.createElement('div'); tt.className = 'topic'; tt.textContent = t.topic; card.appendChild(tt);
+            t.lessons.forEach(function (l) {
+                var a = document.createElement('a'); a.className = 'cell ' + l.status; a.href = '/today/?lesson=' + l.lesson_id;
+                a.textContent = l.title; if (l.accuracy !== null) { var sm = document.createElement('small'); sm.textContent = ' ' + l.accuracy + '%'; a.appendChild(sm); }
+                card.appendChild(a);
+            });
+        });
+        out.appendChild(card);
+    });
+    if (!(d.subjects || []).length) out.textContent = 'Nothing to show yet.';
+});
+</script>
+</body>
+</html>

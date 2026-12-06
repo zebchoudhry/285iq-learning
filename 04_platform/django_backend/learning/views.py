@@ -1990,6 +1990,10 @@ def submit_attempt(request):
                 payload['mistake_feedback'] = feedback
                 if feedback.get('explanation'):
                     payload['explanation'] = feedback['explanation']
+            from learning.services.follow_up import similar_question
+            follow = similar_question(request.user, attempt.question)
+            if follow:
+                payload['follow_up'] = QuestionForQuizSerializer(follow).data
         return Response(payload)
     return Response(serializer.errors, status=400)
 

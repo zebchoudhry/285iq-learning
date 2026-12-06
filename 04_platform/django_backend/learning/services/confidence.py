@@ -36,12 +36,13 @@ def lesson_confidence(student, lesson_ids: Optional[Iterable[int]] = None) -> Di
     rows = (
         QuizAttempt.objects.filter(student=student, question__lesson_id__in=ids)
         .order_by("-attempted_at")
-        .values_list("question__lesson_id", "is_correct", "attempted_at")
+        .values_list("question__lesson_id", "is_correct", "attempted_at", "guessed")
     )
     recent: Dict[int, list] = {}
     total: Dict[int, int] = {}
     days: Dict[int, set] = {}
-    for lesson_id, ok, when in rows.iterator():
+    for lesson_id, ok, when, guessed in rows.iterator():
+        ok = ok and not guessed  # a correct guess proves nothing
         total[lesson_id] = total.get(lesson_id, 0) + 1
         bucket = recent.setdefault(lesson_id, [])
         if len(bucket) < WINDOW:
@@ -89,3 +90,31 @@ def subject_confidence(student, subject) -> Dict:
         "secure_share": counts[SECURE] / total if total else 0.0,
         "weak_lessons": weak[:5],
     }
+
+
+def confidence_map(student) -> list:
+    """Every subject -> topics -> lessons with their status, for the confidence map page."""
+    from learning.models import Subject
+    out = []
+    for subject in Subject.objects.filter(is_active=True).order_by("display_name"):
+        lessons = list(
+            Lesson.objects.filter(topic__subject=subject, is_active=True, topic__is_active=True, questions__is_active=True)
+            .distinct().order_by("topic__order", "order", "id").values("id", "title", "topic_id", "topic__name")
+        )
+        if not lessons:
+            continue
+        conf = lesson_confidence(student, [l["id"] for l in lessons])
+        topics, order = {}, []
+        for l in lessons:
+            if l["topic_id"] not in topics:
+                topics[l["topic_id"]] = {"topic": l["topic__name"], "lessons": []}
+                order.append(l["topic_id"])
+            c = conf[l["id"]]
+            topics[l["topic_id"]]["lessons"].append({
+                "lesson_id": l["id"], "title": l["title"], "status": c["status"],
+                "accuracy": None if c["accuracy"] is None else round(c["accuracy"] * 100), "attempts": c["attempts"],
+            })
+        counts = subject_confidence(student, subject)
+        out.append({"subject_id": subject.id, "subject": subject.display_name,
+                    "secure": counts["secure"], "total": counts["total"], "topics": [topics[t] for t in order]})
+    return out

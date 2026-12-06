@@ -80,7 +80,7 @@ FAQS = [
 PRIVATE_PREFIXES = (
     "/api/", "/learn/", "/admin/", "/parent/", "/billing/", "/settings/", "/onboarding/", "/quiz/", "/practice/",
     "/lessons/", "/flashcards/", "/mistakes/", "/revision/", "/subject/", "/subjects/", "/exam-readiness/",
-    "/mock-tests/", "/my-cards/", "/boss/", "/games/", "/static/admin/",
+    "/mock-tests/", "/my-cards/", "/map/", "/boss/", "/games/", "/static/admin/",
 )
 
 

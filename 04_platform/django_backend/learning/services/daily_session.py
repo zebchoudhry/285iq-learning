@@ -228,7 +228,36 @@ def _gym_questions(student, topic: Topic, exclude: Set[int], count: int):
     return picked[:count], mode
 
 
+EXAM_DAY_SIZE = 6
+
+
+def _exam_day_session(student) -> Optional[Dict[str, Any]]:
+    """On an exam day: a short, confidence-building warm-up on what they already know. No new material."""
+    from learning.models import Lesson, StudentExamDate
+
+    today = timezone.localdate()
+    exam = StudentExamDate.objects.filter(student=student, exam_date=today).select_related("subject").first()
+    if not exam:
+        return None
+    lessons = list(Lesson.objects.filter(topic__subject=exam.subject, is_active=True).values_list("id", flat=True))
+    conf = lesson_confidence(student, lessons)
+    chosen = [i for i in lessons if conf[i]["status"] == SECURE] or [i for i in lessons if conf[i]["attempts"]]
+    pool = list(Question.objects.filter(lesson_id__in=chosen, is_active=True, is_shared=True).select_related("lesson__topic__subject"))
+    if not pool:
+        return None
+    random.Random(f"{student.pk}-{today.isoformat()}").shuffle(pool)
+    items = [_question_item(q, "exam_day") for q in pool[:EXAM_DAY_SIZE]]
+    return {
+        "count": len(items), "minutes": max(1, round(len(items) * SECONDS_PER_ITEM["question"] / 60)),
+        "summary": f"exam day warm-up for {exam.subject.display_name}: things you already know, nothing new",
+        "focus_topic": None, "focus_topics": [], "difficulty": None, "exam_day": True, "items": items,
+    }
+
+
 def build_daily_session(student, size: int = DEFAULT_SIZE) -> Dict[str, Any]:
+    exam_day = _exam_day_session(student)
+    if exam_day:
+        return exam_day
     size = max(3, min(int(size), 15))
     items: List[Dict[str, Any]] = []
 
