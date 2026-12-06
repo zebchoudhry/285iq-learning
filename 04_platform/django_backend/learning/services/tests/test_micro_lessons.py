@@ -9,7 +9,7 @@ from learning.models import Lesson, MultipleChoiceOption, Question, Subject, Top
 from learning.services import games
 
 User = get_user_model()
-STEP_TYPES = {"text", "explore", "compare", "worked", "check"}
+STEP_TYPES = {"text", "explore", "compare", "worked", "diagram", "check"}
 
 
 # ---- the data file itself (no database needed) ----------------------------------------
@@ -28,6 +28,9 @@ def test_every_micro_lesson_is_well_formed():
             if step["type"] == "worked":
                 assert len(step["lines"]) >= 3 and step["problem"] and step["answer"], (key, step["title"])
                 assert all(l["do"] and l["why"] for l in step["lines"])
+            if step["type"] == "diagram":
+                assert step["alt"] and len(step["stages"]) >= 2, (key, step["title"])
+                assert all(st["say"] and st["draw"] for st in step["stages"])
             if step["type"] == "text":
                 assert step["body"] and all(isinstance(p, str) for p in step["body"])
         if spec.get("after"):
@@ -312,3 +315,42 @@ def test_energy_and_rate_lessons_state_the_spec_ideas():
     rows = next(s for s in _chem("6.2 - Factors Affecting Rates of Reaction & Collision Theory")["steps"] if s["type"] == "compare")["rows"]
     assert [r[0] for r in rows] == ["Higher temperature", "Higher concentration or pressure", "Larger surface area", "Catalyst"]
     assert "lower activation energy" in rows[3][1]
+
+
+# ---- diagrams ---------------------------------------------------------------------------
+def test_every_diagram_builds_valid_svg_with_one_group_per_stage_and_nothing_executable():
+    import xml.etree.ElementTree as ET
+    from learning import lesson_diagrams
+
+    assert len(lesson_diagrams.STEPS) >= 13
+    for key, step in lesson_diagrams.STEPS.items():
+        svg = lesson_diagrams.compose(step["stages"], step["alt"])
+        root = ET.fromstring(svg)  # well-formed XML
+        groups = [g for g in root if g.get("class") == "st"]
+        assert len(groups) == len(step["stages"]), key
+        assert "<script" not in svg and "onload" not in svg and "javascript:" not in svg, key
+        assert micro_lessons.MICRO[key]["steps"][1] is step, key  # sits straight after the opening text step
+
+
+def test_text_in_a_diagram_is_escaped():
+    from learning import lesson_diagrams as d
+    assert "&lt;b&gt;" in d.text(0, 0, "<b>&") and "&amp;" in d.text(0, 0, "<b>&")
+
+
+def test_build_micro_turns_diagram_stages_into_svg_and_captions(world):
+    from learning.models import Lesson
+    lesson = Lesson.objects.get(pk=world["lesson"].pk)
+    micro_lessons.MICRO[("biology", lesson.title)]["steps"].insert(1, __import__("learning.lesson_diagrams", fromlist=["x"]).STEPS[("biology", "4.1 - Photosynthesis")])
+    try:
+        built = micro_lessons.build_micro(lesson)
+    finally:
+        del micro_lessons.MICRO[("biology", lesson.title)]["steps"][1]
+    d = next(s for s in built["steps"] if s["type"] == "diagram")
+    assert d["svg"].startswith("<svg") and len(d["says"]) == 5 and "stages" not in d
+
+
+def test_the_page_script_handles_diagram_steps():
+    from pathlib import Path
+    from django.conf import settings
+    html = (Path(settings.BASE_DIR) / "templates" / "micro_lesson.html").read_text(encoding="utf-8")
+    assert "diagram: diagram" in html and "function diagram(s)" in html
