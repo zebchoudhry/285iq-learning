@@ -97,3 +97,17 @@ def misconceptions(request):
     """Wrong ideas the student keeps showing, with the correction for each."""
     from learning.services.misconceptions import recurring
     return Response({"misconceptions": recurring(request.user)})
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def practicals(request):
+    """The required practical guides, by subject."""
+    from learning.data.practicals import PRACTICALS
+    return Response({"practicals": PRACTICALS})
+
+
+def practicals_page(request):
+    if not request.user.is_authenticated:
+        return redirect("/login/")
+    return render(request, "practicals.html")

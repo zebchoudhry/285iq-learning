@@ -25,7 +25,7 @@ def health_check(request):
     )
 from learning import micro_views, seo_views
 from learning.boss_views import boss_page
-from learning.session_views import map_page, today_page
+from learning.session_views import map_page, practicals_page, today_page
 from learning.my_cards_views import my_cards_page
 from learning.marking_views import written_page
 from learning.game_views import game_play_page, games_hub_page
@@ -71,6 +71,7 @@ urlpatterns = [
     path('flashcards/', flashcards_page, name='flashcards_page'),
     path('my-cards/', my_cards_page, name='my_cards_page'),
     path('written/', written_page, name='written_page'),
+    path('practicals/', practicals_page, name='practicals_page'),
     path('today/', today_page, name='today_page'),
     path('map/', map_page, name='confidence_map_page'),
     path('mistakes/', mistakes_page, name='mistakes_page'),
