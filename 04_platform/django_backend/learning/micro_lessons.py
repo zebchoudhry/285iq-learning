@@ -95,6 +95,11 @@ from . import micro_lessons_biology, micro_lessons_chemistry  # noqa: E402  (one
 MICRO.update(micro_lessons_biology.MICRO)
 MICRO.update(micro_lessons_chemistry.MICRO)
 
+from . import lesson_diagrams  # noqa: E402
+
+for _k, _d in lesson_diagrams.STEPS.items():  # a diagram goes straight after the opening text step
+    MICRO[_k]["steps"].insert(1, _d)
+
 
 def _key(lesson):
     return (lesson.topic.subject.name.strip().lower(), lesson.title)
@@ -129,6 +134,10 @@ def build_micro(lesson) -> Optional[dict]:
                 for n, (name, job) in enumerate(step.pop("parts").items(), 1)
             ]
             step["alt"] = diagram["title"]
+        if step["type"] == "diagram":
+            stages = step.pop("stages")
+            step["svg"] = lesson_diagrams.compose(stages, step["alt"])
+            step["says"] = [st["say"] for st in stages]
         steps.append(step)
     after = dict(spec.get("after") or {})
     return {
