@@ -2,29 +2,31 @@
 from django.core.management.base import BaseCommand, CommandError
 
 from learning.data.written_biology import Q as BIOLOGY
+from learning.data.written_chemistry import Q as CHEMISTRY
+from learning.data.written_physics import Q as PHYSICS
 from learning.models import Lesson, Question
 
 SOURCE = "285IQ original (AQA 8461 style)"
-SETS = {"biology": ("biology", BIOLOGY)}
+SETS = {"biology": BIOLOGY, "chemistry": CHEMISTRY, "physics": PHYSICS}
 
 
 class Command(BaseCommand):
     help = "Import written questions. Safe to re-run. Without --publish they stay hidden from students."
 
     def add_arguments(self, parser):
-        parser.add_argument("--subject", default="biology", choices=sorted(SETS))
+        parser.add_argument("--subject", default="all", choices=sorted(SETS) + ["all"])
         parser.add_argument("--publish", action="store_true", help="Show them on /written/ (after teacher review)")
         parser.add_argument("--unpublish", action="store_true", help="Hide them again")
 
     def handle(self, *args, **opts):
         if opts["publish"] and opts["unpublish"]:
             raise CommandError("Choose --publish or --unpublish, not both.")
-        subject, rows = SETS[opts["subject"]]
+        names = sorted(SETS) if opts["subject"] == "all" else [opts["subject"]]
         created = updated = 0
-        for number, difficulty, marks, text, points, notes, model in rows:
+        for subject, number, difficulty, marks, text, points, notes, model in [(n, *row) for n in names for row in SETS[n]]:
             lesson = Lesson.objects.filter(topic__subject__name=subject, title__startswith=f"{number} -").first()
             if not lesson:
-                self.stderr.write(f"No lesson {number}; skipped")
+                self.stderr.write(f"No {subject} lesson {number}; skipped")
                 continue
             scheme = "\n".join(points + notes)
             q, was_created = Question.objects.get_or_create(

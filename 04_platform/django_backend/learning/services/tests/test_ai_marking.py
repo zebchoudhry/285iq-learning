@@ -120,6 +120,10 @@ def test_import_command_hides_questions_until_published(world):
 
 
 def test_every_question_has_enough_mark_points():
-    from learning.data.written_biology import Q
-    for number, difficulty, marks, text, points, notes, model in Q:
-        assert len(points) >= marks and 2 <= marks <= 6 and model and text.endswith((".", "?"))
+    from learning.data import written_biology, written_chemistry, written_physics
+    for module in (written_biology, written_chemistry, written_physics):
+        seen = set()
+        for number, difficulty, marks, text, points, notes, model in module.Q:
+            assert len(points) >= marks and 2 <= marks <= 6 and model and text.endswith((".", "?")), (module.__name__, number)
+            assert (number, text) not in seen
+            seen.add((number, text))
