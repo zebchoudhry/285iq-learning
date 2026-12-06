@@ -121,11 +121,14 @@ def build_subject_exam_readiness(student, subject):
 
     setting = StudentExamSettings.objects.filter(student=student, subject=subject).first()
     target_grade = setting.target_grade if setting else 5
-    predicted_grade = (
-        latest_mock.predicted_grade
-        if latest_mock and latest_mock.predicted_grade
-        else _estimate_grade_from_accuracy(recent_accuracy)
-    )
+    from learning.services.predicted_grade import predict_subject_grade
+    estimate = predict_subject_grade(student, subject)
+    if estimate["enough_data"]:
+        predicted_grade = estimate["grade"]
+    elif latest_mock and latest_mock.predicted_grade:
+        predicted_grade = latest_mock.predicted_grade
+    else:
+        predicted_grade = _estimate_grade_from_accuracy(recent_accuracy)
 
     unlock_requirements = []
     secure_needed = max(0, math.ceil(EXAM_SECURE_SHARE * conf["total"]) - conf["secure"])
@@ -152,6 +155,7 @@ def build_subject_exam_readiness(student, subject):
         "exam_arena_unlocked": exam_unlocked,
         "target_grade": target_grade,
         "predicted_grade": predicted_grade,
+        "grade_estimate": estimate,
         "metrics": {
             "coverage_score": _clamp(coverage_score),
             "lesson_coverage": _clamp(lesson_coverage),

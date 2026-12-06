@@ -11,6 +11,7 @@ from learning.models import Lesson, Subject
 from learning.services import revision_timetable as rt
 from learning.services.daily_session import SECONDS_PER_ITEM, _question_item, build_daily_session
 from learning.services.exam_progress import build_exam_progress
+from learning.services.predicted_grade import predict_subject_grade
 
 
 @api_view(["GET"])
@@ -81,3 +82,10 @@ def today_page(request):
     if not request.user.is_authenticated:
         return redirect("/login/")
     return render(request, "today.html")
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def predicted_grades(request):
+    """Predicted grade and range for every subject the student has started."""
+    return Response({"subjects": [predict_subject_grade(request.user, s) for s in Subject.objects.filter(is_active=True).order_by("display_name")]})
