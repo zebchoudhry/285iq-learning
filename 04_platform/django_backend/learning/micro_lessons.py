@@ -95,7 +95,7 @@ from . import micro_lessons_biology, micro_lessons_chemistry  # noqa: E402  (one
 MICRO.update(micro_lessons_biology.MICRO)
 MICRO.update(micro_lessons_chemistry.MICRO)
 
-from . import lesson_diagrams  # noqa: E402
+from . import book_reference, lesson_diagrams  # noqa: E402
 
 for _k, _d in lesson_diagrams.STEPS.items():  # a diagram goes straight after the opening text step
     MICRO[_k]["steps"].insert(1, _d)
@@ -142,5 +142,5 @@ def build_micro(lesson) -> Optional[dict]:
     after = dict(spec.get("after") or {})
     return {
         "lesson_id": lesson.id, "lesson_title": lesson.title, "title": spec["title"], "steps": steps,
-        "after": after, "back_url": f"/lessons/?subject={lesson.topic.subject_id}",
+        "after": after, "spec_ref": book_reference.spec_for(lesson), "back_url": f"/lessons/?subject={lesson.topic.subject_id}",
     }

@@ -182,6 +182,7 @@
         $('dots').innerHTML = D.steps.concat([{}]).map(function () { return '<i class="done"></i>'; }).join('');
         var g = D.after && D.after.game;
         $('card').innerHTML = '<h2>Quick lesson done</h2>' + (asked ? '<div class="big">' + score + ' / ' + asked + '</div><p>' + (score === asked ? 'Every one right.' : 'Any you missed will come back in your mistake bank.') + '</p>' : '<p>Nice work.</p>') +
+            (D.spec_ref ? '<p class="tip"><strong>In your book:</strong> ' + esc(D.spec_ref.text) + ' Read it there too, then come back to quiz yourself.</p>' : '') +
             '<p>Now lock it in:</p><div class="links">' + (g ? '<a class="btn" href="/games/' + esc(D.after.game) + '/">Play ' + esc(D.after.game_title) + '</a>' : '') +
             '<a class="btn ghost" href="' + esc(D.back_url) + '">Back to the full lesson</a></div>';
     }
