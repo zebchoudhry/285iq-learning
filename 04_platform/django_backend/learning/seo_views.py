@@ -80,7 +80,7 @@ FAQS = [
 PRIVATE_PREFIXES = (
     "/api/", "/learn/", "/admin/", "/parent/", "/billing/", "/settings/", "/onboarding/", "/quiz/", "/practice/",
     "/lessons/", "/flashcards/", "/mistakes/", "/revision/", "/subject/", "/subjects/", "/exam-readiness/",
-    "/mock-tests/", "/boss/", "/games/", "/static/admin/",
+    "/mock-tests/", "/my-cards/", "/map/", "/boss/", "/games/", "/static/admin/",
 )
 
 
@@ -172,7 +172,7 @@ def content_counts() -> dict:
 
 def _flashcard_count() -> int:
     from .models import Flashcard
-    return Flashcard.objects.filter(is_active=True).count()
+    return Flashcard.objects.filter(is_active=True, owner__isnull=True).count()
 
 
 def round_down(n: int, step: int) -> int:

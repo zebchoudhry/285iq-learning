@@ -137,3 +137,81 @@ def test_generated_paper_locked_then_runs_and_feeds_wrong_answers_back(world):
     assert r.status_code == 200
     assert QuizAttempt.objects.filter(student=u, question_id=qid).count() == before + 1
     assert MistakeBankItem.objects.filter(student=u, question_id=qid).exists()
+
+
+def test_correct_guesses_do_not_make_a_lesson_secure(world):
+    u, lesson = world["user"], world["lessons"][0]
+    qs = list(lesson.questions.all())
+    for day in (1, 0):
+        for i in range(3):
+            a = QuizAttempt.objects.create(student=u, question=qs[i], is_correct=True, guessed=True)
+            QuizAttempt.objects.filter(pk=a.pk).update(attempted_at=timezone.now() - timedelta(days=day, minutes=i))
+    assert lesson_confidence(u, [lesson.id])[lesson.id]["status"] != SECURE
+
+
+def test_wrong_answer_returns_a_similar_unseen_question_from_the_same_lesson(world):
+    from learning.services.follow_up import similar_question
+    u, lesson = world["user"], world["lessons"][0]
+    q = lesson.questions.first()
+    follow = similar_question(u, q)
+    assert follow and follow.lesson_id == lesson.id and follow.id != q.id
+    c = Client(); c.force_login(u)
+    wrong = MultipleChoiceOption.objects.get(question=q, is_correct=False)
+    r = c.post("/api/attempts/", {"question_id": q.id, "selected_option_id": wrong.id}, content_type="application/json").json()
+    assert r["is_correct"] is False and r["follow_up"]["id"] != q.id
+    right = MultipleChoiceOption.objects.get(question=q, is_correct=True)
+    r = c.post("/api/attempts/", {"question_id": q.id, "selected_option_id": right.id, "confidence_level": "guessed"}, content_type="application/json").json()
+    assert "follow_up" not in r and QuizAttempt.objects.filter(question=q, guessed=True).exists()
+
+
+def test_confidence_map_page_and_api(world):
+    u = world["user"]
+    secure(u, world["lessons"][0])
+    c = Client(); c.force_login(u)
+    data = c.get("/api/confidence-map/").json()["subjects"][0]
+    assert data["secure"] == 1 and data["total"] == 10
+    assert data["topics"][0]["lessons"][0]["status"] == "secure"
+    assert c.get("/map/").status_code == 200
+    assert Client().get("/map/").status_code == 302
+
+
+def test_exam_day_session_is_a_short_warm_up_of_secure_lessons_only(world):
+    from learning.models import StudentExamDate
+    from learning.services.daily_session import build_daily_session
+    u = world["user"]
+    for lesson in world["lessons"][:3]:
+        secure(u, lesson)
+    answer(u, world["lessons"][3], [False] * 3)
+    StudentExamDate.objects.create(student=u, subject=world["subject"], exam_date=timezone.localdate(), paper_label="P1")
+    s = build_daily_session(u)
+    allowed = {l.id for l in world["lessons"][:3]}
+    assert s["exam_day"] and 0 < s["count"] <= 6
+    assert all(Question.objects.get(id=i["question"]["id"]).lesson_id in allowed for i in s["items"])
+
+
+def test_weekly_digest_summarises_the_week_and_the_command_prints_by_default(world, capsys):
+    from django.core import mail
+    from django.core.management import call_command
+    from learning.services.weekly_digest import build_digest
+    u = world["user"]
+    secure(u, world["lessons"][0])
+    d = build_digest(u)
+    assert "1 lessons secure" in d["subject"] and "GCSE Biology: 1 of 10" in d["body"]
+    u.parent_email = "parent@example.com"; u.save()
+    call_command("send_weekly_digest")
+    assert mail.outbox == [] and "parent@example.com" in capsys.readouterr().out
+    call_command("send_weekly_digest", "--send")
+    assert len(mail.outbox) == 1 and mail.outbox[0].to == ["parent@example.com"]
+
+
+def test_question_audit_flags_broken_questions(world):
+    from learning.services.question_audit import audit
+    lesson = world["lessons"][0]
+    bad = Question.objects.create(lesson=lesson, question_text="Pick one of these?", correct_answer="x",
+                                  question_type="multiple_choice", explanation="")
+    MultipleChoiceOption.objects.create(question=bad, option_text="Same", is_correct=False, order=0)
+    MultipleChoiceOption.objects.create(question=bad, option_text="same", is_correct=False, order=1)
+    report = audit(world["subject"])
+    assert bad.id in report["no explanation"]
+    assert bad.id in report["MCQ without exactly one correct option"]
+    assert bad.id in report["MCQ with duplicate options"]

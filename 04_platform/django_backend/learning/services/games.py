@@ -277,7 +277,7 @@ PAIRS = 6
 
 
 def _memory_rounds(rng):
-    cards = [c for c in Flashcard.objects.filter(is_active=True).values("id", "topic_id", "front", "back")
+    cards = [c for c in Flashcard.objects.filter(is_active=True, owner__isnull=True).values("id", "topic_id", "front", "back")
              if 2 <= len(c["front"]) <= 60 and 2 <= len(c["back"]) <= 70]
     by_topic: Dict[int, list] = {}
     for c in cards:

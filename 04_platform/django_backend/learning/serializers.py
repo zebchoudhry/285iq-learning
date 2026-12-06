@@ -340,6 +340,7 @@ class AttemptSerializer(serializers.Serializer):
             error_type=validated_data.get('error_type', 'none'),
             time_spent_ms=validated_data.get('time_spent_ms') or 0,
             time_to_first_action_ms=validated_data.get('time_to_first_action_ms'),
+            guessed=validated_data.get('confidence_level') == 'guessed',
         )
 
         # Classify the mistake and prepare a hint + explanation for the student.
