@@ -19,7 +19,7 @@ def world():
     subject = Subject.objects.create(name="biology", display_name="GCSE Biology")
     lesson = Lesson.objects.create(topic=Topic.objects.create(subject=subject, name="Bio", order=1), title="Photosynthesis", content="x", order=1)
     q = Question.objects.create(lesson=lesson, question_text="Describe photosynthesis.", correct_answer="Model.", question_type="extended",
-                                marks_available=3, marking_scheme=SCHEME)
+                                marks_available=3, marking_scheme=SCHEME, is_active=False, written_live=True)
     return {"user": user, "q": q}
 
 
@@ -98,3 +98,28 @@ def test_other_students_cannot_dispute_my_mark_and_anon_is_refused(world, monkey
     c = Client(); c.force_login(other)
     assert c.post(f"/api/written/dispute/{m.id}/").status_code == 404
     assert Client().get("/api/written/").status_code in (401, 403)
+
+
+def test_import_command_hides_questions_until_published(world):
+    from django.core.management import call_command
+    from learning.data.written_biology import Q
+    lesson = world["q"].lesson
+    lesson.title = "4.1 - Photosynthesis"
+    lesson.save()
+    subject = lesson.topic.subject
+    call_command("import_written_questions")
+    qs = Question.objects.filter(source="285IQ original (AQA 8461 style)")
+    assert qs.exists() and not qs.filter(is_active=True).exists() and not qs.filter(written_live=True).exists()
+    call_command("import_written_questions")  # idempotent
+    assert qs.count() == len([r for r in Q if r[0] == "4.1"])
+    c = Client(); c.force_login(world["user"])
+    call_command("import_written_questions", publish=True)
+    ids = [x["id"] for x in c.get("/api/written/").json()["questions"]]
+    assert qs.first().id in ids
+    assert not Question.objects.filter(is_active=True, source="285IQ original (AQA 8461 style)").exists()  # quizzes never see them
+
+
+def test_every_question_has_enough_mark_points():
+    from learning.data.written_biology import Q
+    for number, difficulty, marks, text, points, notes, model in Q:
+        assert len(points) >= marks and 2 <= marks <= 6 and model and text.endswith((".", "?"))
