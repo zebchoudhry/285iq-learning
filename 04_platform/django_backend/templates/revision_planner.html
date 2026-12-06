@@ -25,6 +25,15 @@
         .banner-48h h3 { font-size: 16px; margin-bottom: 8px; }
         .banner-48h a { color: white; font-weight: 700; text-decoration: underline; }
         .empty { text-align: center; color: #94a3b8; padding: 24px; }
+        .tt-sub { padding: 12px 0; border-bottom: 1px solid #1e293b; }
+        .tt-sub:last-child { border-bottom: none; }
+        .tt-meta { font-size: 13px; color: #94a3b8; margin-top: 4px; }
+        .tt-btn { display: inline-block; margin-top: 8px; background: #22c55e; color: #04210f !important; font-weight: 700; padding: 8px 14px; border-radius: 10px; text-decoration: none; }
+        .tt-day { padding: 10px 0; border-top: 1px solid #1e293b; }
+        .tt-date { font-weight: 700; color: #f1f5f9; font-size: 14px; }
+        .tt-block { display: block; margin: 6px 0 0 0; padding: 8px 10px; border-radius: 8px; background: #111827; color: #e2e8f0 !important; text-decoration: none; font-size: 14px; }
+        .tt-block.cram { background: #3b2f0b; } .tt-block.paper { background: #1e3a5f; } .tt-block.exam { background: #4c1d1d; font-weight: 700; }
+        .tt-warn { background: #3b2f0b; color: #fde68a; padding: 10px 12px; border-radius: 10px; margin: 10px 0; font-size: 14px; }
     </style>
     <link rel="stylesheet" href="/static/learning/app_theme.css">
     <style>
@@ -44,9 +53,14 @@
     <div class="container">
         <div class="back"><a href="/">← Dashboard</a></div>
         <h1>Revision Planner</h1>
-        <p class="subtitle">Time left to revise and upcoming exams</p>
+        <p class="subtitle">Your timetable is built from your baseline check and updates as lessons become secure.</p>
         <p style="margin-bottom:20px;"><a href="/exam-readiness/" style="color:white;font-weight:700;">View full Exam Readiness monitor -></a></p>
         <div id="banner48h"></div>
+        <div class="card" id="timetable-card">
+            <h2>Your revision timetable</h2>
+            <div id="tt-subjects"><div class="empty">Loading...</div></div>
+            <div id="tt-days"></div>
+        </div>
         <div class="card">
             <h2>Upcoming exams</h2>
             <div id="exam-dates-list"><div class="empty">Loading...</div></div>
@@ -102,6 +116,44 @@
             } catch (e) {
                 document.getElementById('exam-dates-list').innerHTML = '<div class="empty">Failed to load revision summary.</div>';
             }
+        })();
+    </script>
+    <script>
+        (function () {
+            function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+            function link(cls, text, href) { var a = el('a', cls, text); a.href = href; return a; }
+            var subjBox = document.getElementById('tt-subjects'), dayBox = document.getElementById('tt-days');
+            fetch('/api/timetable/', { credentials: 'include' }).then(function (r) { return r.json(); }).then(function (d) {
+                subjBox.replaceChildren();
+                (d.subjects || []).forEach(function (s) {
+                    var row = el('div', 'tt-sub');
+                    row.appendChild(el('div', 'exam-subject', s.subject + (s.exam_date ? ' (exam ' + s.exam_date + ')' : '')));
+                    if (!s.baseline_done) {
+                        row.appendChild(el('div', 'tt-meta', 'Take the baseline check first (' + s.baseline_answered + ' of ' + s.lessons + ' lessons answered). It is about one question per lesson, and the timetable is built from it.'));
+                        row.appendChild(link('tt-btn', 'Start baseline check', '/today/?baseline=' + s.subject_id));
+                    } else if (!s.sessions_needed) {
+                        row.appendChild(el('div', 'tt-meta', 'Every lesson is secure. Keep it fresh with your daily session and timed papers.'));
+                    } else {
+                        var top = s.weak_lessons.slice(0, 3).map(function (w) { return w.title + ' (' + w.sessions + ')'; }).join(', ');
+                        row.appendChild(el('div', 'tt-meta', s.sessions_needed + ' ten-minute drills to make every lesson secure. Most needed: ' + top + '.'));
+                    }
+                    subjBox.appendChild(row);
+                });
+                if (d.shortfall) {
+                    dayBox.appendChild(el('div', 'tt-warn', d.shortfall + ' drills do not fit before the exams at the current pace. Add an extra session on some days, or do the weakest lessons first; the plan already puts them first.'));
+                }
+                (d.days || []).forEach(function (day) {
+                    if (!day.blocks.length) return;
+                    var box = el('div', 'tt-day');
+                    box.appendChild(el('div', 'tt-date', day.weekday + ' ' + day.date));
+                    day.blocks.forEach(function (b) {
+                        var label = (b.kind === 'drill' ? b.subject + ': ' : '') + b.title;
+                        box.appendChild(b.url ? link('tt-block ' + b.kind, label, b.url) : el('div', 'tt-block ' + b.kind, label));
+                    });
+                    dayBox.appendChild(box);
+                });
+                if (!(d.subjects || []).length) subjBox.appendChild(el('div', 'empty', 'Add your exam dates to get a timetable.'));
+            }).catch(function () { subjBox.replaceChildren(el('div', 'empty', 'Could not load your timetable.')); });
         })();
     </script>
 </body>

@@ -64,7 +64,12 @@
         function submit(body, chosenBtn) {
             if (done) return; done = true;
             body.question_id = q.id; body.time_spent_ms = Date.now() - t0;
+            if (mode === 'baseline') body.baseline = true;
             post('/api/attempts/', body).then(function (r) {
+                if (typeof r.is_correct !== 'boolean') {  // refused (daily limit, signed out): do not count it as wrong
+                    done = false; fb.hidden = false; fb.textContent = r.detail || 'Could not save that answer.';
+                    return;
+                }
                 answered++;
                 if (r.is_correct) correct++; else if (it.source === 'mistake') missedBack++;
                 if (chosenBtn) chosenBtn.classList.add(r.is_correct ? 'good' : 'bad');
@@ -109,9 +114,28 @@
     function finish() {
         var mins = Math.max(1, Math.round((Date.now() - startedAt) / 60000));
         document.getElementById('fill').style.width = '100%';
-        var title = el('p', 'tag', 'Done for today');
+        var title = el('p', 'tag', mode === 'baseline' ? 'Baseline complete' : mode === 'drill' ? 'Drill complete' : 'Done for today');
         var big = el('p', 'big', answered ? correct + ' / ' + answered + ' correct' : 'Session complete');
         var msg = el('p', 'sub', 'You finished in about ' + mins + ' min.' + (missedBack ? ' ' + missedBack + ' earlier mistake' + (missedBack > 1 ? 's' : '') + ' still need another go; they will come back.' : ' Nice work. Come back tomorrow for the next one.'));
+        if (mode !== 'today') {
+            msg.textContent = mode === 'baseline'
+                ? 'Baseline done. Your revision timetable now plans how many sessions each weak area needs.'
+                : 'Drill done. Each drill moves this lesson closer to secure (85%+ on two different days).';
+            var plan = el('a', 'btn primary', 'See my timetable'); plan.href = '/revision/'; plan.style.textDecoration = 'none';
+            stage.replaceChildren(title, big, msg, plan);
+            if (mode === 'baseline') {
+                fetch('/api/baseline/' + baselineId + '/', { credentials: 'include' }).then(function (r) { return r.json(); }).then(function (b) {
+                    if (b.baseline && !b.baseline.done && b.count) {
+                        title.textContent = 'Baseline part done';
+                        msg.textContent = b.baseline.answered + ' of ' + b.baseline.total + ' lessons checked. Take a break, then do the next part; the timetable is built once the baseline is finished.';
+                        var more = el('a', 'btn primary', 'Next part'); more.href = '/today/?baseline=' + baselineId; more.style.textDecoration = 'none';
+                        stage.replaceChildren(title, big, msg, more, plan);
+                        plan.className = 'btn';
+                    }
+                }).catch(function () {});
+            }
+            return;
+        }
         var home = el('a', 'btn primary', 'Back to dashboard'); home.href = '/'; home.style.textDecoration = 'none';
         var more = el('a', 'btn', 'Keep going: pick a topic'); more.href = '/subjects/'; more.style.textDecoration = 'none';
         stage.replaceChildren(title, big, msg, home, more);
@@ -123,7 +147,13 @@
         if (it.kind === 'flashcard') showCard(it); else showQuestion(it);
     }
 
-    fetch('/api/today/', { credentials: 'include' }).then(function (r) { return r.json(); }).then(function (d) {
+    // ?baseline=<subject_id> runs the baseline check; ?lesson=<lesson_id> runs one timetable drill
+    var params = new URLSearchParams(window.location.search);
+    var baselineId = parseInt(params.get('baseline'), 10), lessonId = parseInt(params.get('lesson'), 10);
+    var mode = baselineId ? 'baseline' : lessonId ? 'drill' : 'today';
+    var endpoint = mode === 'baseline' ? '/api/baseline/' + baselineId + '/' : mode === 'drill' ? '/api/drill/' + lessonId + '/' : '/api/today/';
+    if (mode !== 'today') document.querySelector('h1').textContent = mode === 'baseline' ? 'Baseline check' : 'Lesson drill';
+    fetch(endpoint, { credentials: 'include' }).then(function (r) { return r.json(); }).then(function (d) {
         items = d.items || [];
         if (!items.length) {
             document.getElementById('sub').textContent = 'Nothing is due right now.';

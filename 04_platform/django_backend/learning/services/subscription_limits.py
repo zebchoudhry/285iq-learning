@@ -32,3 +32,20 @@ def check_free_tier_limits(student):
             status=status.HTTP_403_FORBIDDEN,
         )
     return None
+
+
+def is_baseline_answer(student, data):
+    """
+    A baseline answer is the student's first ever answer in that question's lesson, sent from the
+    baseline check. Those are free: the timetable cannot be built without them, and the first-answer
+    rule means they cannot be used for unlimited practice.
+    """
+    if not data.get("baseline"):
+        return False
+    try:
+        question_id = int(data.get("question_id"))
+    except (TypeError, ValueError):
+        return False
+    from ..models import Question
+    lesson_id = Question.objects.filter(id=question_id).values_list("lesson_id", flat=True).first()
+    return lesson_id is not None and not QuizAttempt.objects.filter(student=student, question__lesson_id=lesson_id).exists()
