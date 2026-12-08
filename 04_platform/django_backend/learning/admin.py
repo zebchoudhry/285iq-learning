@@ -61,9 +61,31 @@ class QuestionAdmin(admin.ModelAdmin):
         'difficulty_level',
         'marks_available',
         'exam_board_display',
-        'correct_answer_short'
+        'correct_answer_short',
+        'verification_status',
     ]
-    list_filter = ['lesson__topic__subject', 'question_type', 'difficulty_level']
+    list_filter = ['verification_status', 'lesson__topic__subject', 'question_type', 'difficulty_level']
+    readonly_fields = ['verified_at', 'verified_by']
+    actions = ['mark_verified', 'mark_rejected']
+
+    def save_model(self, request, obj, form, change):
+        # Editing the wording or the answer cancels a person's earlier approval.
+        if change and obj.verification_status == 'verified' and {'question_text', 'correct_answer', 'explanation'} & set(form.changed_data):
+            obj.verification_status, obj.verified_by, obj.verified_at = 'unverified', '', None
+            obj.verification_note = 'edited after it was verified'
+        super().save_model(request, obj, form, change)
+
+    @admin.action(description='Mark selected questions as verified (I have checked the answers)')
+    def mark_verified(self, request, queryset):
+        from learning.management.commands.approve_questions import decide
+        n = decide(list(queryset.values_list('id', flat=True)), 'approve', request.user.get_username())
+        self.message_user(request, f'{n} question(s) marked verified.')
+
+    @admin.action(description='Reject selected questions (also switches them off)')
+    def mark_rejected(self, request, queryset):
+        from learning.management.commands.approve_questions import decide
+        n = decide(list(queryset.values_list('id', flat=True)), 'reject', request.user.get_username())
+        self.message_user(request, f'{n} question(s) rejected and switched off.')
     search_fields = ['question_text', 'lesson__title', 'correct_answer', 'explanation']
     inlines = [MultipleChoiceOptionInline, QuestionStepInline]
 
