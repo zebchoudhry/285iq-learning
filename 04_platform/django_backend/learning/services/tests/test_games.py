@@ -583,3 +583,46 @@ def test_sort_drop_session_scores_unanswered_blocks_as_wrong(user):
     age(session, 60)
     result = games.finish_session(session)
     assert result["score"] == 5 and result["total"] == len(session.rounds)
+
+
+# ---------------------------------------------------------------------------
+# Answer Gates
+# ---------------------------------------------------------------------------
+def make_gate_questions(count=20, with_bad=True):
+    from learning.models import Lesson, MultipleChoiceOption, Question
+    subject = Subject.objects.create(name="chemistry", display_name="Chemistry")
+    lesson = Lesson.objects.create(topic=Topic.objects.create(subject=subject, name="Bonds", order=1), title="Bonding", content="x", order=1)
+    for i in range(count):
+        q = Question.objects.create(lesson=lesson, question_text=f"Question {i}?", correct_answer="Right", question_type="multiple_choice", explanation="Because.")
+        for n, (text, ok) in enumerate([("Right", True), ("Wrong A", False), ("Wrong B", False), ("Wrong C", False)]):
+            MultipleChoiceOption.objects.create(question=q, option_text=text, is_correct=ok, order=n)
+    if with_bad:  # too long, and two right answers: both must be skipped
+        long_q = Question.objects.create(lesson=lesson, question_text="Long?", correct_answer="x", question_type="multiple_choice")
+        for n, ok in enumerate([True, False, False]):
+            MultipleChoiceOption.objects.create(question=long_q, option_text="x" * 60, is_correct=ok, order=n)
+        two = Question.objects.create(lesson=lesson, question_text="Two right?", correct_answer="x", question_type="multiple_choice")
+        for n, ok in enumerate([True, True, False]):
+            MultipleChoiceOption.objects.create(question=two, option_text=f"opt {n}", is_correct=ok, order=n)
+
+
+def test_answer_gates_rounds_grade_and_never_leak(user):
+    make_gate_questions()
+    session = games.start_session(user, "answer-gates", random.Random(2))
+    assert len(session.rounds) == games.GATES
+    blob = json.dumps(games.public_rounds(session))
+    for secret in ('"correct"', '"answer"', '"explanation"', '"private"'):
+        assert secret not in blob
+    for i, r in enumerate(session.rounds):
+        assert len(r["public"]["options"]) == 3 and r["public"]["question"] not in ("Long?", "Two right?")
+        assert r["public"]["options"][r["private"]["correct"]] == "Right"
+    assert games.submit_answer(session, 0, session.rounds[0]["private"]["correct"])["correct"]
+    wrong = games.submit_answer(session, 1, -1)  # a crash into a wall sends -1
+    assert not wrong["correct"] and "The answer is Right." in wrong["detail"]
+    for bad in (None, True, "0"):
+        assert not games._gate_grade(session.rounds[2]["private"], bad)[0]
+
+
+def test_answer_gates_needs_enough_questions(user):
+    make_gate_questions(count=5, with_bad=False)
+    with pytest.raises(games.GameError, match="enough"):
+        games.start_session(user, "answer-gates", random.Random(2))

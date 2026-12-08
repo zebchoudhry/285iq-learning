@@ -24,7 +24,7 @@ from learning.generators.templates_science import (
     ionic_formula, parse_formula,
 )
 from learning.data.sort_sets import SORT_SETS
-from learning.models import Flashcard, GameSession
+from learning.models import Flashcard, GameSession, Question
 from learning.services import gamification
 
 XP_PER_CORRECT = 3
@@ -476,6 +476,40 @@ def _sort_grade(private, answer):
 
 
 # ===========================================================================
+# Answer Gates  (any subject: fly through the gap labelled with the right answer)
+# ===========================================================================
+GATES = 15
+GATE_MAX_QUESTION, GATE_MAX_OPTION = 120, 28
+
+
+def _gate_rounds(rng):
+    ids = list(Question.objects.filter(is_active=True, question_type="multiple_choice").values_list("id", flat=True))
+    rng.shuffle(ids)
+    rounds = []
+    for q in Question.objects.filter(id__in=ids[:150]).prefetch_related("options"):
+        options = list(q.options.all())
+        right = [o for o in options if o.is_correct]
+        wrong = [o for o in options if not o.is_correct]
+        if (len(right) != 1 or len(wrong) < 2 or len(q.question_text) > GATE_MAX_QUESTION
+                or any(len(o.option_text) > GATE_MAX_OPTION for o in options)):
+            continue
+        shown = [right[0]] + rng.sample(wrong, 2)
+        rng.shuffle(shown)
+        rounds.append({"public": {"question": q.question_text, "options": [o.option_text for o in shown]},
+                       "private": {"correct": shown.index(right[0]), "answer": right[0].option_text,
+                                   "explanation": (q.explanation or "")[:200]}})
+    rng.shuffle(rounds)
+    if len(rounds) < GATES:
+        raise GameError("There aren't enough short multiple-choice questions for Answer Gates yet.")
+    return rounds[:GATES]
+
+
+def _gate_grade(private, answer):
+    detail = f"The answer is {private['answer']}." + (f" {private['explanation']}" if private["explanation"] else "")
+    return isinstance(answer, int) and not isinstance(answer, bool) and answer == private["correct"], detail
+
+
+# ===========================================================================
 # Registry
 # ===========================================================================
 GAMES: List[Game] = [
@@ -497,6 +531,8 @@ GAMES: List[Game] = [
          "Chemistry · Periodic table", "⚛️", _periodic_rounds, _memory_grade, min_seconds=15),
     Game("sort-drop", "Sort Drop", "Blocks fall. Steer each one into the right column before the stack reaches the top.",
          "Mixed topics", "🧱", _sort_rounds, _sort_grade, min_seconds=30),
+    Game("answer-gates", "Answer Gates", "Fly through the gap labelled with the right answer. Three wrong gates and you are out.",
+         "Mixed topics", "🛩️", _gate_rounds, _gate_grade, min_seconds=30),
 ]
 BY_SLUG = {g.slug: g for g in GAMES}
 

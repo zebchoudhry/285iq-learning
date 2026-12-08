@@ -106,6 +106,12 @@
         .sd-card.bad { background: #7f1d1d; color: #fecaca; }
         .sd-block.good { opacity: 0; } .sd-block.good .sd-card { background: #16a34a; }
         .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+        .ag-q { min-height: 52px; display: flex; align-items: center; justify-content: center; text-align: center; font-weight: 800; font-size: 17px; color: #fff; margin-bottom: 8px; }
+        .ag-field { position: relative; overflow: hidden; border: 1px solid #334155; border-radius: 14px; background: linear-gradient(#0b1b3a, #0f2a4a); touch-action: manipulation; user-select: none; cursor: pointer; }
+        .ag-bird { position: absolute; left: 0; top: 0; width: 28px; height: 28px; font-size: 24px; line-height: 28px; text-align: center; z-index: 2; pointer-events: none; will-change: transform; }
+        .ag-gate { position: absolute; top: 0; left: 0; height: 100%; pointer-events: none; will-change: transform; background: #475569; }
+        .ag-panel { position: absolute; left: 0; right: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 6px; background: #1e3a5f; color: #e2e8f0; font-size: 13px; font-weight: 700; line-height: 1.2; border-left: 3px solid #22d3ee; border-right: 3px solid #22d3ee; }
+        .ag-gate.right .ag-panel { background: #14532d; } .ag-gate.wrong .ag-panel { background: #7f1d1d; }
         [hidden] { display: none !important; }
         @media (max-width: 480px) { .big-number { font-size: 56px; } .tiles { grid-template-columns: repeat(2, 1fr); } }
         @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
@@ -489,6 +495,66 @@
                 else if (e.key === 'ArrowRight') { move(1); e.preventDefault(); }
                 else if (e.key === 'ArrowDown' || e.key === ' ') { drop(); e.preventDefault(); }
             },
+        };
+    })();
+
+    R['answer-gates'] = (function () {
+        const H = 440, BAR = 26, P = (H - 2 * BAR) / 3, BR = 14, GRAVITY = 900, FLAP = -330;
+        let W = 0, GW = 0, birdX = 0, y = 0, vy = 0, idx = 0, shields = 3, gate = null, last = 0;
+        const field = () => $('ag-field');
+        function hearts() { $('ag-info').textContent = 'Shields ' + '🛡️'.repeat(Math.max(shields, 0)) + '  ·  Gate ' + Math.min(idx + 1, S.session.rounds.length) + ' of ' + S.session.rounds.length; }
+        function flap() { if (!S.over) vy = FLAP; }
+        function build(r) {
+            const g = document.createElement('div'); g.className = 'ag-gate'; g.style.width = GW + 'px';
+            r.options.forEach((text, i) => {
+                const p = document.createElement('div'); p.className = 'ag-panel';
+                p.style.top = (i * (P + BAR)) + 'px'; p.style.height = P + 'px'; p.textContent = text; g.appendChild(p);
+            });
+            field().appendChild(g); return g;
+        }
+        function spawn() {
+            if (S.over) return;
+            if (idx >= S.session.rounds.length) { finish(); return; }
+            const r = S.session.rounds[idx]; S.i = idx; setRound(); hearts();
+            $('ag-q').textContent = r.question;
+            gate = { x: W, judged: false, el: build(r), i: idx };
+        }
+        function judge() {
+            gate.judged = true;
+            let pick = -1;
+            for (let i = 0; i < 3; i++) { const top = i * (P + BAR); if (y - BR >= top && y + BR <= top + P) pick = i; }
+            const i = gate.i, el = gate.el;
+            S.pending.push(answer(i, pick).then(res => {
+                if (!res) { say('Connection problem. Your game was ended.'); finish(); return; }
+                feedback(res); el.classList.add(res.correct ? 'right' : 'wrong');
+                if (!res.correct) { shields--; hearts(); if (shields <= 0) { say('Out of shields. Game over.'); finish(); } }
+            }));
+        }
+        function frame(now) {
+            if (S.over) return;
+            const dt = Math.min((now - last) / 1000, 0.05); last = now;
+            vy += GRAVITY * dt; y = Math.min(H - BR, Math.max(BR, y + vy * dt));
+            if (y >= H - BR || y <= BR) vy = 0;
+            $('ag-bird').style.transform = 'translate(' + (birdX - BR) + 'px,' + (y - BR) + 'px) rotate(' + Math.max(-25, Math.min(40, vy / 12)) + 'deg)';
+            if (gate) {
+                gate.x -= W * 0.2 * Math.min(2.2, 1 + 0.06 * idx) * dt;
+                gate.el.style.transform = 'translateX(' + gate.x + 'px)';
+                if (!gate.judged && gate.x + GW / 2 <= birdX) judge();
+                if (gate.x + GW < 0) { const g = gate; gate = null; setTimeout(() => g.el.remove(), 0); idx++; setTimeout(spawn, 700); }
+            }
+            requestAnimationFrame(frame);
+        }
+        return {
+            render() {
+                idx = 0; shields = 3; gate = null; vy = 0;
+                $('stage').innerHTML = '<div class="ag-q" id="ag-q"></div><div class="ag-field" id="ag-field" style="height:' + H + 'px">' +
+                    '<div class="ag-bird" id="ag-bird" aria-hidden="true">🛩️</div></div>' +
+                    '<div class="keys" id="ag-info"></div><div class="keys">Tap the sky or press space / ↑ to flap. Fly through the gap with the right answer. Touching a wall counts as wrong.</div>';
+                W = field().clientWidth; GW = Math.min(220, Math.round(W * 0.42)); birdX = Math.round(W * 0.18); y = H / 2;
+                field().addEventListener('pointerdown', (e) => { e.preventDefault(); flap(); });
+                hearts(); spawn(); last = performance.now(); requestAnimationFrame(frame);
+            },
+            key(e) { if (e.key === ' ' || e.key === 'ArrowUp') { flap(); e.preventDefault(); } },
         };
     })();
 
