@@ -206,6 +206,17 @@ class Question(models.Model):
         default=False,
         help_text='Shown on the written-answers page. Written questions stay is_active=False so quizzes and papers never serve them.',
     )
+    VERIFICATION_CHOICES = [
+        ('unverified', 'Unverified'),
+        ('checked', 'Passed automatic checks'),
+        ('needs_review', 'Needs a person to review'),
+        ('verified', 'Verified by a person'),
+        ('rejected', 'Rejected'),
+    ]
+    verification_status = models.CharField(max_length=14, choices=VERIFICATION_CHOICES, default='unverified', db_index=True)
+    verification_note = models.CharField(max_length=300, blank=True)
+    verified_at = models.DateTimeField(null=True, blank=True)
+    verified_by = models.CharField(max_length=60, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     
     class Meta:
