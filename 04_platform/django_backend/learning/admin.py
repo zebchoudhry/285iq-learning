@@ -1,5 +1,6 @@
 from django.contrib import admin
 from .models import (
+    QuestionReport,
     Subject, Topic, Lesson, Flashcard, Question, MultipleChoiceOption, StudentProgress,
     QuizAttempt, StudentGymState, StudySession, StudentExamSettings, StudentExamDate,
     SkillNode, QuestionStep, StudentSkillState, MistakeBankItem, StruggleEvent, SkillVideo,
@@ -227,3 +228,10 @@ class SkillVideoAdmin(admin.ModelAdmin):
     list_filter = ['is_active', 'subject', 'tier', 'exam_board']
     search_fields = ['title', 'topic__name', 'subject__display_name', 'skill__code', 'intervention_goal']
     ordering = ['subject__display_name', 'topic__order', 'title']
+
+
+@admin.register(QuestionReport)
+class QuestionReportAdmin(admin.ModelAdmin):
+    list_display = ['question', 'reason', 'student', 'created_at', 'resolved']
+    list_filter = ['resolved', 'reason']
+    raw_id_fields = ['question', 'student']

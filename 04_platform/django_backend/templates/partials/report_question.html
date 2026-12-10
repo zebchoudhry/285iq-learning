@@ -1,0 +1,49 @@
+{# "Something wrong with that question?" button. Remembers the last question the student answered, from the attempt request every practice page already makes. #}
+<style>
+  #rq-open { position: fixed; right: 12px; bottom: 12px; z-index: 50; background: #1e293b; color: #cbd5e1; border: 1px solid #475569; border-radius: 999px; padding: 6px 12px; font: 600 12px/1 inherit; cursor: pointer; }
+  #rq-box { position: fixed; right: 12px; bottom: 52px; z-index: 51; width: 260px; background: #0f172a; color: #e2e8f0; border: 1px solid #475569; border-radius: 12px; padding: 12px; font-size: 13px; }
+  #rq-box select, #rq-box button { width: 100%; margin-top: 8px; padding: 8px; border-radius: 8px; border: 1px solid #475569; background: #1e293b; color: #fff; font: inherit; }
+  #rq-box button.rq-send { background: #0891b2; border-color: #0891b2; font-weight: 700; cursor: pointer; }
+  #rq-box [hidden], #rq-open[hidden] { display: none; }
+</style>
+<button type="button" id="rq-open" hidden>⚑ Something wrong with that question?</button>
+<div id="rq-box" role="dialog" aria-label="Report a question" hidden>
+  <div id="rq-text">What is wrong with the question you just answered?</div>
+  <select id="rq-reason" aria-label="What is wrong">
+    <option value="wrong_answer">The marked answer is wrong</option>
+    <option value="my_answer_right">My answer was right</option>
+    <option value="unclear">The question is unclear</option>
+  </select>
+  <button type="button" class="rq-send" id="rq-send">Send</button>
+  <button type="button" id="rq-cancel">Cancel</button>
+</div>
+<script>
+(function () {
+  var last = null, nativeFetch = window.fetch;
+  var $ = function (id) { return document.getElementById(id); };
+  function cookie(n) { var m = document.cookie.split(';').map(function (c) { return c.trim(); }).find(function (c) { return c.indexOf(n + '=') === 0; }); return m ? decodeURIComponent(m.slice(n.length + 1)) : ''; }
+  window.fetch = function (url, opts) {
+    try {
+      if (String(url).indexOf('/api/attempts/') !== -1 && opts && opts.body) {
+        var id = JSON.parse(opts.body).question_id;
+        if (id) { last = id; $('rq-open').hidden = false; $('rq-box').hidden = true; }
+      }
+    } catch (e) {}
+    return nativeFetch.apply(this, arguments);
+  };
+  $('rq-open').onclick = function () { $('rq-box').hidden = !$('rq-box').hidden; };
+  $('rq-cancel').onclick = function () { $('rq-box').hidden = true; };
+  $('rq-send').onclick = function () {
+    if (!last) return;
+    nativeFetch('/api/questions/' + last + '/report/', { method: 'POST', credentials: 'include',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': cookie('csrftoken') },
+      body: JSON.stringify({ reason: $('rq-reason').value }) })
+      .then(function (r) { return r.json().catch(function () { return {}; }); })
+      .then(function (d) {
+        $('rq-text').textContent = d.ok ? 'Thanks. That question is switched off until it has been checked.' : (d.error || 'Could not send. Try again.');
+        $('rq-reason').hidden = $('rq-send').hidden = $('rq-cancel').hidden = !!d.ok;
+        if (d.ok) { $('rq-open').hidden = true; last = null; setTimeout(function () { $('rq-box').hidden = true; }, 3500); }
+      }).catch(function () { $('rq-text').textContent = 'Could not send. Try again.'; });
+  };
+})();
+</script>

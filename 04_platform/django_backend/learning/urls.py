@@ -4,6 +4,7 @@ from . import views
 from . import parent_dashboard_views
 from . import boss_views
 from . import game_views
+from . import report_views
 from . import marking_views, my_cards_views, session_views
 from . import micro_views
 from . import book_views
@@ -72,6 +73,7 @@ urlpatterns = [
     path('quiz/start/', views.quiz_start, name='quiz-start'),
     path('quiz/question/<int:question_id>/', views.quiz_question, name='quiz-question'),
     path('attempts/', views.submit_attempt, name='submit-attempt'),
+    path('questions/<int:question_id>/report/', report_views.report_question, name='question-report'),
     path('boss/start/', boss_views.boss_start, name='boss-start'),
     path('boss/<int:battle_id>/', boss_views.boss_detail, name='boss-detail'),
     path('boss/<int:battle_id>/answer/', boss_views.boss_answer, name='boss-answer'),
