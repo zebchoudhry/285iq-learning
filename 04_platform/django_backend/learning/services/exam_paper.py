@@ -16,7 +16,9 @@ from learning.models import Question, QuizAttempt
 # ({"marks": n, "time_minutes": n}) overrides them.
 DEFAULT_SHAPE = {"mathematics": {"marks": 80, "minutes": 90}}
 SCIENCE_SHAPE = {"marks": 100, "minutes": 105}
-MAX_QUESTIONS = 45
+# Safety ceiling only. The mark total is what stops a paper, and the bank mostly holds 1-mark questions,
+# so a cap of 45 cut papers to 45-77 marks against a real 80 or 100.
+MAX_QUESTIONS = 100
 
 
 def paper_shape(subject, exam_board=None) -> Dict[str, int]:
