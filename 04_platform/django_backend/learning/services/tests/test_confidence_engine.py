@@ -100,12 +100,20 @@ def test_weak_lesson_is_named_in_requirements(world):
 def test_paper_spreads_topics_runs_easy_to_hard_and_scales_time(world):
     paper = build_paper(world["user"], world["subject"])
     qs = list(Question.objects.filter(id__in=paper["question_ids"]))
-    assert paper["total_marks"] == sum(q.marks_available for q in qs) == 90  # capped at MAX_QUESTIONS (45 x 2 marks)
+    assert paper["total_marks"] == sum(q.marks_available for q in qs) == 100  # filled to the science paper total, not cut short
     assert {q.lesson.topic_id for q in qs} == {l.topic_id for l in world["lessons"]}
     order = {qid: i for i, qid in enumerate(paper["question_ids"])}
     levels = [q.difficulty_level for q in sorted(qs, key=lambda q: order[q.id])]
     assert levels == sorted(levels)
-    assert paper["minutes"] == round(105 * 90 / 100)
+    assert paper["minutes"] == 105  # a full paper gets the full time
+
+
+def test_paper_of_one_mark_questions_uses_every_question_it_needs(world):
+    Question.objects.filter(lesson__in=world["lessons"]).update(marks_available=1)
+    paper = build_paper(world["user"], world["subject"])
+    # only 60 one-mark questions exist: the paper holds all 60 and is timed for 60 marks, never padded
+    assert len(paper["question_ids"]) == 60 == paper["total_marks"]
+    assert paper["minutes"] == round(105 * 60 / 100)
 
 
 def test_board_paper_structure_overrides_default(world):
@@ -126,7 +134,7 @@ def test_generated_paper_locked_then_runs_and_feeds_wrong_answers_back(world):
     r = c.post("/api/mock-exams/start/", {"mock_exam_id": f"gen-{world['subject'].id}"}, content_type="application/json")
     assert r.status_code == 200, r.content
     data = r.json()
-    assert data["time_allowed_seconds"] == round(105 * 90 / 100) * 60
+    assert data["time_allowed_seconds"] == 105 * 60
     assert not MockExam.objects.filter(is_active=True).exists()  # one-off papers stay out of the list
 
     qid = data["question"]["id"] if "question" in data else data["first_question"]["id"]
