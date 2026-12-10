@@ -23,6 +23,7 @@ from learning.generators.templates_science import (
     ALPHA_EMITTERS, ANIONS, BETA_EMITTERS, CATIONS, REACTIONS, _equation_text,
     ionic_formula, parse_formula,
 )
+from learning.data.safe_clues import SAFE_CLUES
 from learning.data.sort_sets import SORT_SETS
 from learning.models import Flashcard, GameSession, Question
 from learning.services import gamification
@@ -510,6 +511,44 @@ def _gate_grade(private, answer):
 
 
 # ===========================================================================
+# Safe Cracker  (any subject: each dial digit is the answer to a question)
+# ===========================================================================
+SAFES = 5
+DIALS = 3
+
+
+def _x_equation(rng):
+    """A one-step-plus equation whose answer is a single digit: ax + b = c."""
+    x, a, b = rng.randint(1, 9), rng.randint(2, 4), rng.randint(1, 9)
+    return (f"Solve {a}x + {b} = {a * x + b}. What is x?", x, f"{a * x + b} − {b} = {a * x}, then ÷ {a} = {x}.")
+
+
+def _safe_rounds(rng):
+    rounds = []
+    subjects = list(SAFE_CLUES)
+    for n in range(SAFES):
+        subject = subjects[n % len(subjects)] if n < len(subjects) else rng.choice(subjects)
+        pool = list(SAFE_CLUES[subject])
+        if subject == "Maths":
+            pool.append(_x_equation(rng))
+        clues = rng.sample(pool, DIALS)
+        rounds.append({"public": {"subject": subject, "questions": [c[0] for c in clues]},
+                       "private": {"code": [c[1] for c in clues], "whys": [c[2] for c in clues]}})
+    rng.shuffle(rounds)
+    return rounds
+
+
+def _safe_grade(private, answer):
+    code = private["code"]
+    if (not isinstance(answer, list) or len(answer) != len(code)
+            or any(not isinstance(d, int) or isinstance(d, bool) or not 0 <= d <= 9 for d in answer)):
+        return False, "That isn't a full code.", [False] * len(code)
+    dials = [a == c for a, c in zip(answer, code)]
+    detail = "Code " + "-".join(map(str, code)) + ". " + " ".join(f"Dial {i + 1}: {w}" for i, w in enumerate(private["whys"]))
+    return all(dials), detail, dials
+
+
+# ===========================================================================
 # Registry
 # ===========================================================================
 GAMES: List[Game] = [
@@ -533,6 +572,8 @@ GAMES: List[Game] = [
          "Mixed topics", "🧱", _sort_rounds, _sort_grade, min_seconds=30),
     Game("answer-gates", "Answer Gates", "Fly through the gap labelled with the right answer. Three wrong gates and you are out.",
          "Mixed topics", "🛩️", _gate_rounds, _gate_grade, min_seconds=30),
+    Game("safe-cracker", "Safe Cracker", "Every dial digit is the answer to a question. Work out the code and open five safes.",
+         "Mixed topics", "🔐", _safe_rounds, _safe_grade, min_seconds=45),
 ]
 BY_SLUG = {g.slug: g for g in GAMES}
 

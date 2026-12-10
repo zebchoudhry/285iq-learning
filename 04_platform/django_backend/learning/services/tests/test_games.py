@@ -626,3 +626,45 @@ def test_answer_gates_needs_enough_questions(user):
     make_gate_questions(count=5, with_bad=False)
     with pytest.raises(games.GameError, match="enough"):
         games.start_session(user, "answer-gates", random.Random(2))
+
+
+# ---------------------------------------------------------------------------
+# Safe Cracker
+# ---------------------------------------------------------------------------
+def test_every_safe_clue_has_a_single_digit_answer():
+    from learning.data.safe_clues import SAFE_CLUES
+    seen = set()
+    for subject, clues in SAFE_CLUES.items():
+        assert len(clues) >= games.DIALS
+        for question, digit, why in clues:
+            assert isinstance(digit, int) and 0 <= digit <= 9 and question and why
+            assert question not in seen
+            seen.add(question)
+
+
+def test_safe_cracker_rounds_grade_per_dial_and_never_leak(user):
+    session = games.start_session(user, "safe-cracker", random.Random(3))
+    assert len(session.rounds) == games.SAFES
+    blob = json.dumps(games.public_rounds(session))
+    for secret in ('"code"', '"whys"', '"private"'):
+        assert secret not in blob
+    for r in session.rounds:
+        assert len(r["public"]["questions"]) == games.DIALS == len(set(r["public"]["questions"]))
+    code = session.rounds[0]["private"]["code"]
+    assert games.submit_answer(session, 0, code)["correct"]
+    res = games.submit_answer(session, 1, [(d + 1) % 10 for d in session.rounds[1]["private"]["code"]])
+    assert not res["correct"] and res["extra"] == [False, False, False]
+    private = session.rounds[2]["private"]
+    ok, _, dials = games._safe_grade(private, [(private["code"][0] + 1) % 10] + private["code"][1:])
+    assert not ok and dials == [False, True, True]
+    for bad in (None, 5, [1, 2], [1, 2, 3, 4], ["1", 2, 3], [True, 2, 3], [10, 0, 0], [-1, 0, 0]):
+        assert not games._safe_grade(private, bad)[0]
+
+
+def test_safe_cracker_pays_xp_for_opened_safes(user):
+    session = games.start_session(user, "safe-cracker", random.Random(3))
+    for i, r in enumerate(session.rounds):
+        games.submit_answer(session, i, r["private"]["code"])
+    age(session, 90)
+    result = games.finish_session(session)
+    assert result["score"] == games.SAFES and result["xp_earned"] == 3 * games.SAFES + 10
