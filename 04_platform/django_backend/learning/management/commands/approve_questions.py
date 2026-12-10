@@ -15,7 +15,9 @@ from learning.models import Question
 
 def decide(ids, decision, by):
     """Apply a decision to the given question ids; returns how many changed."""
+    from learning.services.question_reports import settle
     qs = Question.objects.filter(id__in=ids)
+    settle(ids, approved=decision == "approve")  # a reported question comes back on only if approved
     if decision == "approve":
         return qs.update(verification_status="verified", verified_by=by[:60], verified_at=timezone.now(), verification_note="")
     return qs.update(verification_status="rejected", verified_by=by[:60], verified_at=timezone.now(), is_active=False)

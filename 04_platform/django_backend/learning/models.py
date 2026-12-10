@@ -905,3 +905,24 @@ class LessonBookNote(models.Model):
 
     class Meta:
         unique_together = ('student', 'lesson')
+
+
+class QuestionReport(models.Model):
+    """A student's flag that a question looks wrong. The question is switched off until a person checks it."""
+    REASONS = [
+        ('wrong_answer', 'The marked answer is wrong'),
+        ('my_answer_right', 'My answer was right'),
+        ('unclear', 'The question is unclear'),
+    ]
+    student = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='question_reports')
+    question = models.ForeignKey('Question', on_delete=models.CASCADE, related_name='reports')
+    reason = models.CharField(max_length=20, choices=REASONS)
+    created_at = models.DateTimeField(auto_now_add=True)
+    resolved = models.BooleanField(default=False, db_index=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        constraints = [models.UniqueConstraint(fields=['student', 'question'], name='one_report_per_student_question')]
+
+    def __str__(self):
+        return f"{self.get_reason_display()} (question {self.question_id})"
