@@ -18,6 +18,7 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 
 from .models import Lesson, MultipleChoiceOption, Question, Subject, Topic
+from .services.serving import servable
 
 # slug -> public details. "db_name" is Subject.name in the database.
 PUBLIC_SUBJECTS = {
@@ -162,7 +163,7 @@ def content_counts() -> dict:
     """Question, lesson and topic totals for the landing page. Cached for an hour."""
     def build():
         return {
-            "questions": Question.objects.filter(
+            "questions": servable(Question.objects).filter(
                 is_active=True, lesson__is_active=True, lesson__topic__is_active=True).count(),
             "lessons": Lesson.objects.filter(is_active=True, topic__is_active=True).count(),
             "flashcards": _flashcard_count(),
@@ -192,7 +193,7 @@ def subject_stats(db_name: str) -> dict:
             Lesson.objects.filter(topic=t, is_active=True).order_by("order", "id").values_list("title", flat=True)
         )
         topic_list.append({"name": t.name, "lessons": titles, "count": len(titles)})
-    questions = Question.objects.filter(
+    questions = servable(Question.objects).filter(
         is_active=True, lesson__is_active=True, lesson__topic__is_active=True,
         lesson__topic__subject__name=db_name,
     ).count()
@@ -213,7 +214,7 @@ def sample_questions(db_name=None, count=3, seed=None):
     seed = seed or f"{date.today().isoformat()}-{db_name or 'all'}"
 
     def build():
-        qs = Question.objects.filter(
+        qs = servable(Question.objects).filter(
             is_active=True, question_type="multiple_choice", lesson__is_active=True,
             lesson__topic__is_active=True, is_shared=True,
         ).exclude(explanation="")

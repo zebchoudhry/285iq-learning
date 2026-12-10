@@ -6,11 +6,12 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from .models import MarkedAnswer, Question
+from .services.serving import servable
 from .services import ai_marking
 
 
 def _markable():
-    qs = Question.objects.filter(written_live=True, question_type="extended", marks_available__gte=2, lesson__is_active=True).exclude(marking_scheme="")
+    qs = servable(Question.objects).filter(written_live=True, question_type="extended", marks_available__gte=2, lesson__is_active=True).exclude(marking_scheme="")
     return qs.select_related("lesson__topic__subject")
 
 

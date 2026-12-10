@@ -18,6 +18,7 @@ from django.utils import timezone
 
 from learning.models import Lesson, MistakeBankItem, Question, QuizAttempt, StudentExamDate, StudentExamSettings, Subject
 from learning.services.confidence import CONFIDENT_BAR, SECURE, UNTRIED, WEAK_BELOW, lesson_confidence
+from learning.services.serving import servable, servable_kw
 
 BASELINE_MAX = 20          # questions per baseline sitting (~20 min); the rest come in the next sitting
 BASELINE_DONE_SHARE = 0.9  # baseline counts as done once this share of lessons has been answered
@@ -46,7 +47,7 @@ def sessions_needed(conf: Dict) -> int:
 
 def _lessons_with_questions(subject) -> List[Dict]:
     return list(
-        Lesson.objects.filter(topic__subject=subject, is_active=True, topic__is_active=True, questions__is_active=True)
+        Lesson.objects.filter(topic__subject=subject, is_active=True, topic__is_active=True, questions__is_active=True, **servable_kw("questions__"))
         .distinct()
         .order_by("topic__order", "order", "id")
         .values("id", "title", "topic__name", "topic__order")
@@ -68,7 +69,7 @@ def baseline_questions(student, subject) -> List[Question]:
     todo = [l["id"] for l in lessons if conf[l["id"]]["status"] == UNTRIED][:BASELINE_MAX]
     rng = random.Random(f"{student.pk}-{subject.pk}-baseline")
     by_lesson = defaultdict(list)
-    for q in Question.objects.filter(lesson_id__in=todo, is_active=True).select_related("lesson__topic__subject"):
+    for q in servable(Question.objects).filter(lesson_id__in=todo, is_active=True).select_related("lesson__topic__subject"):
         by_lesson[q.lesson_id].append(q)
     picked = []
     for lesson_id in todo:
@@ -82,7 +83,7 @@ def baseline_questions(student, subject) -> List[Question]:
 
 def drill_questions(student, lesson) -> List[Question]:
     """One lesson drill: questions missed before first, then unseen, then the rest."""
-    qs = list(Question.objects.filter(lesson=lesson, is_active=True).select_related("lesson__topic__subject"))
+    qs = list(servable(Question.objects).filter(lesson=lesson, is_active=True).select_related("lesson__topic__subject"))
     missed = set(MistakeBankItem.objects.filter(student=student, question__lesson=lesson, status__in=("active", "retrying"))
                  .values_list("question_id", flat=True))
     seen = set(QuizAttempt.objects.filter(student=student, question__lesson=lesson).values_list("question_id", flat=True))

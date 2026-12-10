@@ -5,6 +5,7 @@ Supports diagnostic, drill, mixed practice, and exam simulation intents.
 from typing import List, Optional
 
 from learning.models import Question, QuizAttempt, QuestionStep, StudentSkillState, Topic
+from learning.services.serving import servable
 from learning.services.exam_board_scope import (
     filter_questions_for_exam_board,
     resolve_exam_board_id_for_student_subject,
@@ -35,7 +36,7 @@ def select_practice_questions(
         .values_list("question_id", flat=True)
     )
 
-    base_q = Question.objects.filter(is_active=True)
+    base_q = servable(Question.objects).filter(is_active=True)
     if topic_id:
         base_q = base_q.filter(lesson__topic_id=topic_id)
     elif subject_id:

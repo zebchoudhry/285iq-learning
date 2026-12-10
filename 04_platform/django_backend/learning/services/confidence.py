@@ -8,6 +8,7 @@ more than one day, so one lucky sitting never counts. Everything that asks "do t
 from typing import Dict, Iterable, Optional
 
 from learning.models import Lesson, QuizAttempt
+from learning.services.serving import servable_kw
 
 CONFIDENT_BAR = 0.85   # accuracy over the recent window needed to be secure
 WINDOW = 8             # most recent answers in a lesson that count
@@ -68,7 +69,7 @@ def lesson_confidence(student, lesson_ids: Optional[Iterable[int]] = None) -> Di
 def subject_confidence(student, subject) -> Dict:
     """Secure share and weak lessons for a subject, counting only lessons that have questions."""
     lessons = list(
-        Lesson.objects.filter(topic__subject=subject, is_active=True, topic__is_active=True, questions__is_active=True)
+        Lesson.objects.filter(topic__subject=subject, is_active=True, topic__is_active=True, questions__is_active=True, **servable_kw("questions__"))
         .distinct()
         .values("id", "title", "topic__name")
     )
@@ -98,7 +99,7 @@ def confidence_map(student) -> list:
     out = []
     for subject in Subject.objects.filter(is_active=True).order_by("display_name"):
         lessons = list(
-            Lesson.objects.filter(topic__subject=subject, is_active=True, topic__is_active=True, questions__is_active=True)
+            Lesson.objects.filter(topic__subject=subject, is_active=True, topic__is_active=True, questions__is_active=True, **servable_kw("questions__"))
             .distinct().order_by("topic__order", "order", "id").values("id", "title", "topic_id", "topic__name")
         )
         if not lessons:

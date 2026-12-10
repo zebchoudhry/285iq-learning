@@ -12,6 +12,7 @@ from dashboard.management.commands.seed_exam_boards import DEFAULT_BOUNDARIES
 from dashboard.models import MockExamAttempt
 from learning.models import Lesson, MarkedAnswer, StudentExamSettings
 from learning.services.confidence import UNTRIED, lesson_confidence
+from learning.services.serving import servable_kw
 
 UNSEEN_PRIOR = 0.15      # a lesson never tried is assumed mostly unknown: the exam covers everything
 PRACTICE_DISCOUNT = 0.85  # practice questions are easier than exam questions
@@ -38,7 +39,7 @@ def grade_for(pct: float, table: Dict[str, float]) -> int:
 def predict_subject_grade(student, subject, exam_board=None) -> Dict:
     table = boundaries_for(subject, exam_board)
     lessons = list(Lesson.objects.filter(topic__subject=subject, is_active=True, topic__is_active=True,
-                                         questions__is_active=True).distinct().values("id", "title"))
+                                         questions__is_active=True, **servable_kw("questions__")).distinct().values("id", "title"))
     conf = lesson_confidence(student, [l["id"] for l in lessons])
     tried = [l for l in lessons if conf[l["id"]]["status"] != UNTRIED]
     result = {"subject_id": subject.id, "subject": subject.display_name, "enough_data": False}

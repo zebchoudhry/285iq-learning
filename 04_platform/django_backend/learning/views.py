@@ -41,6 +41,7 @@ from .services.gym_controller import decide_gym_mode
 from . import book_reference, micro_lessons
 from .services.gamification import reward_payload
 from .services.subscription_limits import check_free_tier_limits
+from .services.serving import servable
 from .services.learning_mission import build_learning_mission
 from .ai_tutor import generate_tutor_response, generate_wrong_answer_explanation
 
@@ -807,12 +808,15 @@ class LessonViewSet(viewsets.ReadOnlyModelViewSet):
 class QuestionViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = Question.objects.filter(is_active=True)
     serializer_class = QuestionSerializer
+
+    def get_queryset(self):
+        return servable(super().get_queryset())
     
     @action(detail=False, methods=['get'])
     def by_lesson(self, request):
         lesson_id = request.query_params.get('lesson_id')
         if lesson_id:
-            questions = Question.objects.filter(lesson_id=lesson_id, is_active=True)
+            questions = servable(Question.objects).filter(lesson_id=lesson_id, is_active=True)
             serializer = self.get_serializer(questions, many=True)
             return Response(serializer.data)
         return Response({'error': 'lesson_id parameter required'}, status=400)
@@ -1297,7 +1301,7 @@ def lesson_questions(request, lesson_id):
         ).values_list('question_id', flat=True).distinct()
     )
     review_questions = list(
-        Question.objects.filter(
+        servable(Question.objects).filter(
             id__in=review_question_ids,
             lesson=lesson,
             is_active=True,
@@ -1306,7 +1310,7 @@ def lesson_questions(request, lesson_id):
     # Fill remaining slots with random questions
     remaining = max(0, 10 - len(review_questions))
     random_questions = list(
-        Question.objects.filter(
+        servable(Question.objects).filter(
             lesson=lesson,
             is_active=True,
         ).exclude(
@@ -1437,7 +1441,7 @@ def quiz_start(request):
     # Quick-fire: 5-10 random questions across all subjects
     if mode == 'quick_fire':
         questions = list(
-            Question.objects.filter(is_active=True)
+            servable(Question.objects).filter(is_active=True)
             .order_by('?')
             .values_list('id', flat=True)[:10]
         )
@@ -1665,7 +1669,7 @@ def mock_exams_list(request):
         })
     # Option A: Add generated mock templates per subject (from question bank)
     subjects_with_questions = (
-        Question.objects.filter(
+        servable(Question.objects).filter(
             lesson__topic__subject__is_active=True,
             lesson__topic__is_active=True,
             lesson__is_active=True,

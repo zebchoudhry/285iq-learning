@@ -25,6 +25,7 @@ from learning.models import (
     Topic,
 )
 from learning.services.confidence import SECURE, WEAK, lesson_confidence
+from learning.services.serving import servable, servable_kw
 from learning.services.topic_mastery import topic_mastery
 from learning.serializers import QuestionForQuizSerializer
 
@@ -122,7 +123,7 @@ def plan_topics(student) -> List[Dict[str, Any]]:
     """
     topics = list(
         Topic.objects.filter(
-            is_active=True, lessons__is_active=True, lessons__questions__is_active=True
+            is_active=True, lessons__is_active=True, lessons__questions__is_active=True, **servable_kw("lessons__questions__")
         ).select_related("subject").distinct()
     )
     if not topics:
@@ -242,7 +243,7 @@ def _exam_day_session(student) -> Optional[Dict[str, Any]]:
     lessons = list(Lesson.objects.filter(topic__subject=exam.subject, is_active=True).values_list("id", flat=True))
     conf = lesson_confidence(student, lessons)
     chosen = [i for i in lessons if conf[i]["status"] == SECURE] or [i for i in lessons if conf[i]["attempts"]]
-    pool = list(Question.objects.filter(lesson_id__in=chosen, is_active=True, is_shared=True).select_related("lesson__topic__subject"))
+    pool = list(servable(Question.objects).filter(lesson_id__in=chosen, is_active=True, is_shared=True).select_related("lesson__topic__subject"))
     if not pool:
         return None
     random.Random(f"{student.pk}-{today.isoformat()}").shuffle(pool)
