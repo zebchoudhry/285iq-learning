@@ -274,6 +274,9 @@ LLM_API_KEY = config('LLM_API_KEY', default='')
 LLM_USE_FOR_QUIZ = config('LLM_USE_FOR_QUIZ', default=False, cast=bool)
 LLM_USE_TUTOR = config('LLM_USE_TUTOR', default=True, cast=bool)
 
+# Which questions students are served: off | checked | verified. See learning/services/serving.py.
+QUESTION_GATE = config('QUESTION_GATE', default='off')
+
 # Hugging Face (LLM_BACKEND=huggingface, or HF Inference Endpoint via openai_compatible)
 HF_TOKEN = config('HF_TOKEN', default='')
 HF_MODEL = config('HF_MODEL', default='')

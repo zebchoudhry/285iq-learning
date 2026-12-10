@@ -14,6 +14,7 @@ from django.utils import timezone
 
 from learning.models import BossBattle, Question, QuizAttempt
 from learning.services import gamification
+from learning.services.serving import servable
 
 BOSS_HP = 100
 ROUNDS = 15
@@ -62,7 +63,7 @@ def start_battle(student, topic, rng=None) -> BossBattle:
     rng = rng or random.Random()
 
     active_ids = set(
-        Question.objects.filter(lesson__topic=topic, lesson__is_active=True, is_active=True)
+        servable(Question.objects).filter(lesson__topic=topic, lesson__is_active=True, is_active=True)
         .values_list("id", flat=True)
     )
     weak, seen = weak_and_seen_question_ids(student, topic)

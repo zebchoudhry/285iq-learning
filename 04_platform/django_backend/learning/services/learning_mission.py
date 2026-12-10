@@ -5,6 +5,7 @@ from typing import Any, Dict, List, Optional
 from django.utils import timezone
 
 from learning.models import Question, QuestionStep, StudentExamSettings, StudentSkillState
+from learning.services.serving import servable
 
 
 @dataclass
@@ -157,7 +158,7 @@ def build_learning_mission(student, subject_id: Optional[int] = None) -> Dict[st
 
     if not subject_id:
         first_subject_question = (
-            Question.objects.filter(is_active=True)
+            servable(Question.objects).filter(is_active=True)
             .values_list("lesson__topic__subject_id", flat=True)
             .first()
         )

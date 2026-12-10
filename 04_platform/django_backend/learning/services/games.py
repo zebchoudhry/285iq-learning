@@ -27,6 +27,7 @@ from learning.data.safe_clues import SAFE_CLUES
 from learning.data.sort_sets import SORT_SETS
 from learning.models import Flashcard, GameSession, Question
 from learning.services import gamification
+from learning.services.serving import servable
 
 XP_PER_CORRECT = 3
 COMPLETION_BONUS_XP = 10
@@ -484,7 +485,7 @@ GATE_MAX_QUESTION, GATE_MAX_OPTION = 120, 28
 
 
 def _gate_rounds(rng):
-    ids = list(Question.objects.filter(is_active=True, question_type="multiple_choice").values_list("id", flat=True))
+    ids = list(servable(Question.objects).filter(is_active=True, question_type="multiple_choice").values_list("id", flat=True))
     rng.shuffle(ids)
     rounds = []
     for q in Question.objects.filter(id__in=ids[:150]).prefetch_related("options"):

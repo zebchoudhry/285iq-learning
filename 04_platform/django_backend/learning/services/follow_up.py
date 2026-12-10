@@ -2,13 +2,14 @@
 from typing import Optional
 
 from learning.models import MultipleChoiceOption, Question, QuizAttempt
+from learning.services.serving import servable
 
 
 def similar_question(student, question, misconception=None) -> Optional[Question]:
     """Same lesson, nearest difficulty, preferring ones the student has not seen; never the same wording.
     When the wrong answer showed a known misconception, questions that can expose that same misconception come first."""
     pool = list(
-        Question.objects.filter(lesson_id=question.lesson_id, is_active=True, is_shared=True)
+        servable(Question.objects).filter(lesson_id=question.lesson_id, is_active=True, is_shared=True)
         .exclude(id=question.id)
         .exclude(question_text=question.question_text)
         .select_related("lesson__topic__subject")

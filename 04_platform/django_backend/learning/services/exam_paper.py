@@ -11,6 +11,7 @@ from typing import Dict, List
 from django.utils import timezone
 
 from learning.models import Question, QuizAttempt
+from learning.services.serving import servable
 
 # AQA defaults per paper. ExamBoard.paper_structure["<subject>_higher" or "<subject>"]["papers"][0]
 # ({"marks": n, "time_minutes": n}) overrides them.
@@ -37,7 +38,7 @@ def build_paper(student, subject, exam_board=None) -> Dict:
     """Return {"question_ids", "total_marks", "minutes"}; question_ids empty if the bank is too thin."""
     shape = paper_shape(subject, exam_board)
     rows = list(
-        Question.objects.filter(
+        servable(Question.objects).filter(
             lesson__topic__subject=subject, lesson__topic__is_active=True,
             lesson__is_active=True, is_active=True,
         ).values_list("id", "lesson__topic_id", "marks_available", "difficulty_level")
