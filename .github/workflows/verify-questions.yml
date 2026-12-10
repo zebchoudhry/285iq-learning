@@ -1,0 +1,49 @@
+name: Verify questions (production)
+
+# Runs the question checks against the production database using the same secret as the migrate
+# workflow, so nobody has to paste a database password anywhere. Started by hand from the Actions tab.
+#   report    read-only counts by subject and status
+#   free-pass automatic checks, no AI and no cost: sets checked / needs_review. Never changes a question
+#             a person has verified or rejected.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "What to run"
+        type: choice
+        options: [report, free-pass]
+        default: report
+
+concurrency:
+  group: verify-questions
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: 04_platform/django_backend
+    env:
+      DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+      SECRET_KEY: ci-only-not-a-secret
+      DEBUG: "True"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: 04_platform/django_backend/requirements.txt
+      - run: pip install -r requirements.txt
+      - name: Check the secret is set
+        run: test -n "$DATABASE_URL" || { echo "Set the PRODUCTION_DATABASE_URL repository secret"; exit 1; }
+      - name: Report
+        if: inputs.mode == 'report'
+        run: python manage.py verify_questions --report
+      - name: Free pass
+        if: inputs.mode == 'free-pass'
+        run: |
+          python manage.py verify_questions --report
+          python manage.py verify_questions
+          python manage.py verify_questions --report
