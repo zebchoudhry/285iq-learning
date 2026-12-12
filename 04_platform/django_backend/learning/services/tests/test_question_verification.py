@@ -190,3 +190,22 @@ def test_editing_a_verified_question_in_the_admin_cancels_the_approval(lesson):
     admin.save_model(None, q, SimpleNamespace(changed_data=["correct_answer"]), True)
     q.refresh_from_db()
     assert q.verification_status == "unverified" and q.verified_by == "" and "edited" in q.verification_note
+
+
+def test_new_only_lets_a_limited_ai_run_move_on_to_questions_it_has_not_seen(lesson, monkeypatch):
+    qs = [typed(lesson, text=f"Name gas number {n}.", answer="carbon dioxide") for n in range(3)]
+    asked = []
+
+    def fake_ai(q, options, subject, generate=None):
+        asked.append(q.id)
+        return True, "AI agreed"
+
+    monkeypatch.setattr(qv, "ai_second_opinion", fake_ai)
+    call_command("verify_questions", ai=True, recheck=True, limit=2)
+    assert sorted(asked) == [qs[0].id, qs[1].id]
+    asked.clear()
+    call_command("verify_questions", ai=True, recheck=True, limit=2, new_only=True)
+    assert asked == [qs[2].id]
+    asked.clear()
+    call_command("verify_questions", ai=True, recheck=True, limit=2, new_only=True)
+    assert asked == []
