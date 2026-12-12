@@ -26,6 +26,7 @@ class Command(BaseCommand):
         parser.add_argument("--ai", action="store_true", help="add an AI second opinion (costs money)")
         parser.add_argument("--recheck", action="store_true", help="re-run questions already checked")
         parser.add_argument("--limit", type=int, default=0, help="at most this many questions")
+        parser.add_argument("--new-only", action="store_true", help="skip questions the AI has already agreed with, so a repeated --limit run moves on")
         parser.add_argument("--csv", help="write the needs_review questions to this file")
         parser.add_argument("--report", action="store_true", help="only print counts")
 
@@ -37,6 +38,8 @@ class Command(BaseCommand):
             qs = qs.filter(lesson__topic__subject__name__iexact=opts["subject"])
         if not opts["report"]:
             run_qs = qs.order_by("id")
+            if opts["new_only"]:
+                run_qs = run_qs.exclude(verification_note__contains="AI agreed")
             if opts["limit"]:
                 run_qs = Question.objects.filter(id__in=list(run_qs.exclude(verification_status__in=qv.PROTECTED).values_list("id", flat=True)[:opts["limit"]]))
             try:

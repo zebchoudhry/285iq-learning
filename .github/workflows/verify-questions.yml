@@ -5,14 +5,26 @@ name: Verify questions (production)
 #   report    read-only counts by subject and status
 #   free-pass automatic checks, no AI and no cost: sets checked / needs_review. Never changes a question
 #             a person has verified or rejected.
+#   ai-check  a second model answers each question blind; disagreements become needs_review and are
+#             saved as review.csv (download it from the run page). COSTS MONEY: one AI call per question,
+#             at most `limit` questions per run. Needs the ANTHROPIC_API_KEY repository secret.
 on:
   workflow_dispatch:
     inputs:
       mode:
         description: "What to run"
         type: choice
-        options: [report, free-pass]
+        options: [report, free-pass, ai-check]
         default: report
+      subject:
+        description: "ai-check only: which subject"
+        type: choice
+        options: [biology, chemistry, mathematics, physics]
+        default: biology
+      limit:
+        description: "ai-check only: most questions to check in this run (each one is a paid AI call)"
+        type: string
+        default: "100"
 
 concurrency:
   group: verify-questions
@@ -28,6 +40,8 @@ jobs:
       DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
       SECRET_KEY: ci-only-not-a-secret
       DEBUG: "True"
+      LLM_BACKEND: anthropic
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -47,3 +61,20 @@ jobs:
           python manage.py verify_questions --report
           python manage.py verify_questions
           python manage.py verify_questions --report
+      - name: AI check
+        if: inputs.mode == 'ai-check'
+        env:
+          SUBJECT: ${{ inputs.subject }}
+          LIMIT: ${{ inputs.limit }}
+        run: |
+          test -n "$ANTHROPIC_API_KEY" || { echo "Add the ANTHROPIC_API_KEY repository secret first"; exit 1; }
+          case "$LIMIT" in ''|*[!0-9]*) echo "limit must be a whole number"; exit 1;; esac
+          test "$LIMIT" -ge 1 -a "$LIMIT" -le 1000 || { echo "limit must be 1 to 1000"; exit 1; }
+          python manage.py verify_questions --ai --recheck --new-only --subject "$SUBJECT" --limit "$LIMIT" --csv review.csv
+      - name: Save the review file
+        if: inputs.mode == 'ai-check'
+        uses: actions/upload-artifact@v4
+        with:
+          name: review-${{ inputs.subject }}
+          path: 04_platform/django_backend/review.csv
+          retention-days: 14
